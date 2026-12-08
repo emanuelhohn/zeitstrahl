@@ -52,11 +52,20 @@ body.editing #top{background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
 .zseg .btn + .btn{border-left:1px solid var(--line)}
 #admin{border-left:1px solid var(--line);padding-left:.7rem;margin-left:.35rem}
 .zseg .btn{white-space:nowrap}
+.zseg .btn.on{background:var(--ink);color:var(--bg)}
+#zPre{display:contents}
+.zseg .zp{padding:.3rem .35rem;display:inline-flex;align-items:center;border-left:1px solid var(--line)}
+.zseg .zp + .zp{border-left:0}
+.zseg #zAll{border-left:1px solid var(--line)}
 /* schmale Bildschirme (iPad hochkant): Kopfzeile kompakter, Status nur als Punkt (ganzer Text im Tooltip) */
 @media (max-width:1000px){
-  #top{gap:.45rem}
+  #top{gap:.3rem;padding-left:.6rem;padding-right:.6rem}
+  #top .grp{gap:.22rem}
   #top .btn,.seg button{padding:.3rem .5rem}
-  #top #storySel{max-width:7rem}
+  #top #storySel{max-width:6rem}
+  .zseg .zp{padding:.3rem .2rem}
+  .zseg .zp svg{width:20px}
+  #top .zseg #zAll{padding:.3rem .4rem}
   #fileStatus{display:inline-block;max-width:1.05em;overflow:hidden;vertical-align:middle}
   #admin{padding-left:.45rem;margin-left:.15rem}
   #ttl{min-width:4rem}
@@ -87,6 +96,16 @@ button{touch-action:manipulation}
 /* Statusmeldungen (Gespeichert, Export, Beispiel-Hinweis, Fehler): schwebend unten in der Mitte, verschieben nichts */
 #status{position:fixed;left:50%;bottom:5.2rem;transform:translateX(-50%);z-index:35;max-width:92vw;padding:.3rem .85rem;border-radius:.5rem;background:var(--ink);color:var(--bg);font-size:.85rem;box-shadow:var(--shadow);white-space:nowrap;pointer-events:none}
 #status:empty{display:none}
+#bar{position:fixed;left:50%;bottom:4.4rem;transform:translateX(-50%);z-index:45;width:max-content;max-width:min(38rem,calc(100vw - 1.6rem));padding:.75rem 1rem .8rem;border-radius:.6rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--accent);box-shadow:0 .6rem 2rem rgba(0,0,0,.28);font-size:.92rem;line-height:1.4}
+#bar[hidden]{display:none}
+#bar.err{border-left-color:var(--danger);padding-right:2.4rem}
+#bar .bt{font-weight:700}
+#bar .bs{margin-top:.2rem}
+#bar .bk{margin-top:.25rem;font-size:.76rem;color:var(--mute);overflow-wrap:anywhere}
+#bar .bb{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+#bar .bx{position:absolute;top:.4rem;right:.5rem;width:1.8rem;height:1.8rem;border:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer;font-size:1rem}
+#menu #mLog{font-size:.75rem;color:var(--mute);padding-top:.1rem}
+@media print{#bar{display:none!important}}
 #status.err{background:var(--danger);color:#fff;font-weight:600}
 #menu{position:fixed;top:3.2rem;right:1rem;z-index:45;background:var(--panel);border:1px solid var(--line);border-radius:.5rem;
   box-shadow:var(--shadow);padding:.3rem;min-width:15rem}
@@ -147,7 +166,7 @@ button{touch-action:manipulation}
 .card img{object-fit:cover;background:var(--line)}
 /* Standardbild: Kachel in der Kategorie-Farbe mit Jahreszahl */
 .tile{background:var(--c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:700;line-height:1.05;overflow:hidden}
-.tile .ty{font-size:1.35rem}.tile .ty.s{font-size:1.1rem}.tile .ty.xs{font-size:.9rem}
+.tile .ty{font-size:1.35rem}.tile .ty.s{font-size:1.1rem}.tile .ty.xs{font-size:.9rem}.tile .ty.xxs{font-size:.74rem}
 .tile .tz{font-size:.72rem;font-weight:600;opacity:.92;margin-top:.1rem}
 .tile.hatch{background:repeating-linear-gradient(135deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 40%,#fff) 6px 12px)}
 .card .tx{min-width:0}
@@ -156,7 +175,7 @@ button{touch-action:manipulation}
 /* Bahnen */
 .bahnen .card{width:13rem;height:5rem;padding:.35rem}
 .bahnen .card img,.bahnen .card .tile{width:3.5rem;height:3.5rem}
-.bahnen .tile .ty{font-size:1.05rem}.bahnen .tile .ty.s{font-size:.9rem}.bahnen .tile .ty.xs{font-size:.75rem}
+.bahnen .tile .ty{font-size:1.05rem}.bahnen .tile .ty.s{font-size:.9rem}.bahnen .tile .ty.xs{font-size:.75rem}.bahnen .tile .ty.xxs{font-size:.58rem}
 .bahnen .tile .tz{font-size:.62rem}
 .bahnen .card .t{-webkit-line-clamp:2;font-size:.92rem}
 /* Anzeigegrösse «gross» (Einstellung) */
@@ -377,7 +396,7 @@ body.start #legend,body.start #caption{display:none}
 :root[data-bg=hellgrau]:not([data-theme=dark]){--bg:#ebebea}
 :root[data-bg=blaugrau]:not([data-theme=dark]){--bg:#e8edf2}
 /* Nur-Ansicht-Modus (Export für GitHub Pages): alles zum Bearbeiten und Exportieren ausblenden */
-body.web #btnEdit,body.web #btnAdd,body.web #btnSave,body.web #fileStatus,body.web #mFolder,body.web #mSettings,body.web #mStories,body.web #mExportAll{display:none}
+body.web #btnEdit,body.web #btnAdd,body.web #btnSave,body.web #fileStatus,body.web #mFolder,body.web #mSettings,body.web #mStories,body.web #mLog,body.web #mExportAll{display:none}
 body.web #admin{opacity:1}
 /* PDF-Export: eine eigene Druckseite, der Rest der App wird beim Drucken ausgeblendet */
 #printroot{display:none;--panel:#fff;--ink:#1d1d1b;--mute:#6a675f;--line:#d3cec3;--axis:#2a2a28;--shadow:0 1px 2px rgba(0,0,0,.12);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -409,7 +428,7 @@ body.web #admin{opacity:1}
     <div class="seg" id="view"><button data-v="achse">Achse</button><button data-v="bahnen">Bahnen</button></div>
     <button class="btn" id="stSel" hidden title="Stationen ein- und ausblenden"></button>
     <select id="storySel" hidden title="Story auswählen (S)"></select>
-    <div class="zseg"><button class="btn" id="zOut" title="Verkleinern (–)">−</button><button class="btn" id="zAll" title="Alles zeigen (0)">Alles</button><button class="btn" id="zIn" title="Vergrössern (+)">+</button></div>
+    <div class="zseg"><button class="btn" id="zOut" title="Verkleinern (–)">−</button><span id="zPre"></span><button class="btn" id="zAll" title="Alles zeigen (0)">Alles</button><button class="btn" id="zIn" title="Vergrössern (+)">+</button></div>
     <button class="btn" id="btnSearch" title="Suche (/)" aria-label="Suche"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 10l4.6 4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
   <div class="grp" id="admin" hidden>
@@ -433,6 +452,7 @@ body.web #admin{opacity:1}
   <button id="mTheme">Hell / Dunkel (T)</button>
   <button id="mFs">Vollbild (F)</button>
   <div class="info" id="mInfo"></div>
+  <button id="mLog">Protokoll herunterladen</button>
 </div>
 
 <div id="viewport">
@@ -477,6 +497,7 @@ body.web #admin{opacity:1}
 <footer id="caption" class="hint"></footer>
 <div id="searchbar" hidden><input type="text" id="q" placeholder="Suchen …" autocomplete="off" enterkeyhint="search" aria-label="Suche"><span id="qcount"></span><button id="qprev" title="Vorheriger Treffer (Umschalt+Enter)" aria-label="Vorheriger Treffer">↑</button><button id="qnext" title="Nächster Treffer (Enter)" aria-label="Nächster Treffer">↓</button><button id="qx" title="Suche beenden (Esc)" aria-label="Suche beenden">✕</button></div>
 <span id="status"></span>
+<div id="bar" role="alert" hidden></div>
 <div id="tip" hidden></div>
 <div id="detail" hidden><div id="sheet"></div></div>
 <div id="editor" hidden><div id="edsheet" class="form"></div></div>
@@ -492,7 +513,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.7', VERSION_DATE = '2026-11-24', AUTHOR = 'eho';
+const VERSION = '2.8', VERSION_DATE = '2026-12-08', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -500,6 +521,28 @@ const $ = s => document.querySelector(s);
 const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
+
+/* ========== Protokoll (hilft bei der Fehlersuche; bleibt auf dem Gerät, nur auf Wunsch als Datei) ==========
+   Enthält Version, Browser, Schritte, Dateinamen und Fehler, aber keine Titel, Texte oder Notizen. Höchstens 300 Zeilen, höchstens 7 Tage. */
+const LOG = [], LOGKEY = 'zeitstrahl-protokoll';
+try { const o = JSON.parse(localStorage.getItem(LOGKEY) || '[]'); if (Array.isArray(o)) LOG.push(...o.filter(x => Array.isArray(x) && x[0] > Date.now() - 7 * 864e5).slice(-200)); } catch {}
+let logTimer = 0;
+function saveLog(){ clearTimeout(logTimer); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch {} }
+function log(was, info){
+  try {
+    LOG.push([Date.now(), String(was), info === undefined ? '' : typeof info === 'string' ? info : JSON.stringify(info)]);
+    if (LOG.length > 300) LOG.splice(0, LOG.length - 300);
+    clearTimeout(logTimer); logTimer = setTimeout(saveLog, 400);
+  } catch {}
+}
+const errInfo = e => { const st = e && e.stack ? String(e.stack).split('\n').slice(0, 5).map(l => l.trim()).join(' | ') : ''; return `${e && e.name || 'Fehler'}: ${e && e.message || e}${st ? ' [' + st + ']' : ''}`; };
+addEventListener('error', ev => { if (ev && (ev.error || ev.message)) log('Unerwarteter Fehler', ev.error ? errInfo(ev.error) : String(ev.message)); });
+addEventListener('unhandledrejection', ev => log('Unerwarteter Fehler (Promise)', errInfo(ev && ev.reason)));
+/* Dateien ganz in den Arbeitsspeicher holen: danach darf das Original verschoben, gelöscht oder ersetzt werden */
+async function inMemory(f, type){
+  const buf = await f.arrayBuffer(), t = type || f.type || '';
+  return typeof f.name === 'string' ? new File([buf], f.name, { type:t, lastModified:f.lastModified || Date.now() }) : new Blob([buf], { type:t });
+}
 const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const hint = () => '← → blättern · Enter Details · Strg + Scrollen oder + / − zoomen · 0 Überblick · B Achse/Bahnen' +
   ((S.data && S.data.stories || []).length ? ' · S Story' : '') + (hasMarks() ? ' · M Markierungen' : '') + ' · / Suche · T hell/dunkel · F Vollbild';
@@ -523,7 +566,7 @@ const DEFAULT_CATS = () => [
   { id:'klima', name:'Klima & Umwelt', farbe:PALETTE[5] } ];
 const S = { src:null, data:null, events:[], vis:[], cats:{}, byId:{}, hidden:new Set(), stHidden:new Set(), ppd:1, t0:0, tmax:0, pad:0,
             minPpd:.01, maxPpd:90, sel:null, det:null, geo:null, ticksEl:null, gridEl:null, lanes:[],
-            view:'achse', editing:false, bakDone:false, story:null, bcW:0, bcSlot:1, bcYears:[], st:null, marks:true, markList:[], contentRight:0, dirty:false, zipReady:null, zipVer:0, savedAt:null, printW:0 };
+            view:'achse', editing:false, bakDone:false, story:null, bcW:0, bcSlot:1, bcYears:[], st:null, marks:true, markList:[], contentRight:0, dirty:false, zipReady:null, zipVer:0, rev:0, savedAt:null, printW:0 };
 function reindex(){ S.byId = {}; S.events.forEach(e => S.byId[e.id] = e); }
 const vpW = () => S.printW || $('#viewport').clientWidth || innerWidth || 1024;
 const slug = s => String(s || '').toLowerCase().replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue')
@@ -547,11 +590,13 @@ function civilFromDays(z){
   const mp = Math.floor((5 * doy + 2) / 153), d = doy - Math.floor((153 * mp + 2) / 5) + 1, m = mp + (mp < 10 ? 3 : -9);
   return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d };
 }
-const MAXBC = 99999;
+const MAXBC = 9999999;
+/* Jahreszahl für die Anzeige: ab fünf Stellen mit Apostroph (300'000) */
+const yr = n => n >= 10000 ? String(n).replace(/\B(?=(\d{3})+$)/g, "'") : String(n);
 /* «476», «0476-03-15», «2023-10-07» oder «200 v. Chr.» (vor Christus nur als Jahr) → Datumsobjekt oder null */
 function parseDate(s, end = false){
   s = String(s ?? '').trim();
-  let m = /^(\d{1,5})\s*v\.?\s*chr\.?$/i.exec(s);
+  let m = /^(\d{1,7})\s*v\.?\s*chr\.?$/i.exec(s);
   if (m){
     const n = +m[1]; if (n < 1 || n > MAXBC) return null;
     const ya = 1 - n;
@@ -570,7 +615,7 @@ function parseDate(s, end = false){
 }
 /* Speicherform: Jahre vierstellig aufgefüllt («0476»), vor Christus «200 v. Chr.» */
 const canon = p => p.bc ? `${p.y} v. Chr.` : String(p.y).padStart(4, '0') + (p.mo ? '-' + pad2(p.mo) : '') + (p.d ? '-' + pad2(p.d) : '');
-const fmt = p => p.st ? p.label : p.bc ? `${p.y} v. Chr.` : p.prec === 'd' ? `${p.d}. ${MONTHS[p.mo-1]} ${p.y}` : p.prec === 'm' ? `${MONTHS[p.mo-1]} ${p.y}` : `${p.y}`;
+const fmt = p => p.st ? p.label : p.bc ? `${yr(p.y)} v. Chr.` : p.prec === 'd' ? `${p.d}. ${MONTHS[p.mo-1]} ${p.y}` : p.prec === 'm' ? `${MONTHS[p.mo-1]} ${p.y}` : `${p.y}`;
 const fmtEvent = e => e.ende === 'heute' ? `seit ${fmt(e.a)} – laufend` : e.b ? `${fmt(e.a)} – ${fmt(e.b)}` : fmt(e.a);
 /* Wie fmtEvent, aber als HTML mit «laufend» hervorgehoben — für alle sichtbaren Stellen statt reinem Text */
 const fmtEventHtml = e => e.ende === 'heute' ? `seit ${esc(fmt(e.a))} – <span class="tag-live">laufend</span>` : esc(fmtEvent(e));
@@ -578,7 +623,8 @@ const fmtEventHtml = e => e.ende === 'heute' ? `seit ${esc(fmt(e.a))} – <span 
    bc = Schalter «v. Chr.»: dann ist nur eine Jahreszahl erlaubt. */
 function normDateInput(s, bc = false){
   s = String(s || '').trim(); let m;
-  if (bc){ if (/^\d{1,5}$/.test(s)) s += ' v. Chr.'; else if (!/v\.?\s*chr/i.test(s)) return null; }
+  if (bc || /chr/i.test(s)) s = s.replace(/(\d)['’ʼ\s](?=\d{3}(?!\d))/g, '$1');          // 300'000 oder 300 000
+  if (bc){ if (/^\d{1,7}$/.test(s)) s += ' v. Chr.'; else if (!/v\.?\s*chr/i.test(s)) return null; }
   let p = parseDate(s); if (p) return canon(p);
   if ((m = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{1,4})$/.exec(s))) s = `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
   else if ((m = /^(\d{1,2})\.\s*(\d{1,4})$/.exec(s))) s = `${m[2]}-${pad2(m[1])}`;
@@ -684,7 +730,7 @@ class DemoSource {
 /* ========== Gemerkter Ordner (IndexedDB) ========== */
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('zeitstrahl-app', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function idbGet(k){ try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return null; } }
-async function idbSet(k, v){ try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch {} }
+async function idbSet(k, v){ try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); }); return true; } catch (e){ if (v !== null) log('Browser-Speicher', errInfo(e)); return false; } }
 
 /* ========== Bilder ========== */
 const assetCache = new Map(), thumbCache = new Map(), iconCache = new Map(), iconDone = new Map();
@@ -909,8 +955,12 @@ async function loadFrom(src){
   let data;
   try { data = JSON.parse(await src.text('zeitstrahl.json')); }
   catch (err){
-    if (err instanceof SyntaxError){ alert('zeitstrahl.json ist kein gültiges JSON:\n' + err.message); return; }
-    if (src.fileMode){ alert('In dieser Zip-Datei fehlt die Datei zeitstrahl.json.'); return; }
+    if (err instanceof SyntaxError){ fail('Der Zeitstrahl ist beschädigt (zeitstrahl.json ist nicht lesbar).', err); return; }
+    if (src.fileMode){
+      if (src.files && src.files.has('zeitstrahl.json')) fail('Der Zeitstrahl konnte nicht geöffnet werden.', err, { hint:'Bitte die Zip-Datei nochmals öffnen.' });
+      else fail('Der Zeitstrahl konnte nicht geöffnet werden.', new Error('In dieser Zip-Datei fehlt die Datei zeitstrahl.json. Bitte die Zip-Datei öffnen, die mit «Sichern» entstanden ist.'));
+      return;
+    }
     if (src.canWrite){
       data = await openSetup(src.name, `In «${src.name}» gibt es noch nichts. Neu anlegen:`); if (!data) return;
       await src.write('zeitstrahl.json', JSON.stringify(data, null, 2));
@@ -947,7 +997,7 @@ function setData(src, data){
   $('#ttl').textContent = data.titel || src.name; document.title = winTitle(data.titel || src.name);
   document.body.classList.remove('start'); $('#welcome').hidden = true; $('#viewtools').hidden = false; $('#admin').hidden = false;
   { const fm = !!src.fileMode;                                   // Datei-Modus: Sichern-Knopf und Status sichtbar
-    S.dirty = false; S.zipReady = null; S.savedAt = null; S.savedHow = null; S.zipVer++;
+    S.dirty = false; S.zipReady = null; S.savedAt = null; S.zipVer++; S.rev++; closeBar();
     document.body.classList.toggle('filemode', fm);
     $('#fileStatus').hidden = !fm; $('#btnSave').hidden = !(fm || src.demo);          // Beispiele: «Sichern» speichert eine eigene Kopie
     updateFileStatus(); }
@@ -1003,6 +1053,66 @@ function refresh(){
   vp.scrollLeft = dayToX(midDay) - vp.clientWidth / 2; vp.scrollTop = top; renderTicks();
 }
 
+/* ========== Meldungsleiste unten (Rückfragen und Fehler) ========== */
+function closeBar(){ const b = $('#bar'); b.hidden = true; b.textContent = ''; }
+/* buttons: [Beschriftung, Aktion, { primary, keep }] – keep lässt die Leiste offen */
+function showBar({ text, sub = '', tech = '', err = false, buttons = [], x = false }){
+  const b = $('#bar'); b.textContent = ''; b.className = err ? 'err' : '';
+  const t = el('div', 'bt'); t.textContent = text; b.append(t);
+  if (sub){ const p = el('div', 'bs'); p.textContent = sub; b.append(p); }
+  if (tech){ const p = el('div', 'bk'); p.textContent = tech; b.append(p); }
+  const row = el('div', 'bb');
+  for (const [name, fn, o = {}] of buttons){
+    const k = el('button', 'btn' + (o.primary ? ' primary' : '')); k.type = 'button'; k.textContent = name;
+    k.onclick = () => { if (!o.keep) closeBar(); fn(); }; row.append(k);
+  }
+  b.append(row);
+  if (x){ const c = el('button', 'bx'); c.type = 'button'; c.textContent = '✕'; c.setAttribute('aria-label', 'Schliessen'); c.onclick = closeBar; b.append(c); }
+  b.hidden = false;
+}
+/* Fehler in verständlichen Worten */
+function explain(e){
+  const n = String(e && e.name || ''), m = String(e && e.message || e);
+  if (/NotFound|NotReadable/.test(n) || /network error|load failed|can ?not be found|could not be (found|read)/i.test(m))
+    return 'Eine Datei ist nicht lesbar. Vermutlich wurde sie verschoben, umbenannt, gelöscht oder ersetzt, oder sie liegt noch nicht auf dem Gerät (iCloud, OneDrive, Teams).';
+  if (/Quota/.test(n)) return 'Der Speicherplatz auf dem Gerät reicht nicht.';
+  if (/NotAllowed|Security/.test(n)) return 'Der Browser hat den Zugriff nicht erlaubt.';
+  return m;
+}
+function fail(text, e, { retry = null, hint = '' } = {}){
+  log('FEHLER: ' + text, errInfo(e)); saveLog(); setStatus('');
+  showBar({ text, sub: explain(e) + (hint ? ' ' + hint : ''), tech: explain(e) === String(e && e.message) ? '' : `${e && e.name || 'Fehler'}: ${e && e.message || e}`, err:true, x:true,
+    buttons: [...(retry ? [['Nochmals versuchen', retry, { primary:true }]] : []), ['Protokoll herunterladen', downloadLog, { keep:true }]] });
+}
+/* Dateien, die nicht lesbar sind und deshalb fehlen */
+function noticeMissing(text, list){
+  if (!list.length) return;
+  log('Nicht lesbare Dateien', list.join(', '));
+  showBar({ text, sub: list.slice(0, 6).join(', ') + (list.length > 6 ? ` und ${list.length - 6} weitere` : '') + '. Alles andere ist vollständig.', err:true, x:true, buttons:[['Protokoll herunterladen', downloadLog, { keep:true }]] });
+}
+async function logText(){
+  const n = navigator, z = t => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
+  const L = ['Zeitstrahl – Protokoll', '', `Erstellt:    ${z(Date.now())}`, `App:         Version ${VERSION} (${VERSION_DATE})`, `Adresse:     ${location.protocol}//${location.host || ''}${location.pathname || ''}`,
+    `Browser:     ${n.userAgent || '?'}`, `Gerät:       ${n.platform || '?'}, Touchpunkte ${n.maxTouchPoints ?? '?'}, Fenster ${innerWidth}×${innerHeight}, ${isIOS() ? 'iPad/iPhone' : 'kein iPad'}`,
+    `Fähigkeiten: Speichern-unter ${window.showSaveFilePicker ? 'ja' : 'nein'}, Teilen ${n.canShare ? 'ja' : 'nein'}, Entpacken ${typeof DecompressionStream !== 'undefined' ? 'ja' : 'nein'}`];
+  try { const q = await n.storage.estimate(); L.push(`Speicher:    ${(q.usage / 1048576).toFixed(1)} von ${(q.quota / 1048576).toFixed(0)} MB belegt`); } catch {}
+  if (S.src && S.data){
+    L.push('', `Geöffnet:    ${S.src.demo ? 'Beispiel' : S.src.fileMode ? 'Zip' : 'anderes'} «${S.src.name}», ${(S.data.events || []).length} Einträge, ${(S.data.kategorien || []).length} Kategorien, gespeichert mit Version ${S.data.appVersion || '?'}, ${S.dirty ? 'UNGESICHERT' : 'gesichert'}`);
+  }
+  L.push('', 'Verlauf:'); for (const [t, w, i] of LOG) L.push(`  ${z(t)}  ${w}${i ? '  ' + i : ''}`);
+  if (S.src && S.src.fileMode){
+    L.push('', 'Dateien:');
+    for (const [p, f] of S.src.files){ if (skipExport(p)) continue; let ok = 'ok'; try { await f.slice(0, 64).arrayBuffer(); } catch (e){ ok = 'NICHT LESBAR ' + e.name; } L.push(`  ${p}  ${f.size} Bytes  ${f.type || '-'}  ${ok}`); }
+  }
+  return L.join('\r\n') + '\r\n';
+}
+async function downloadLog(){
+  saveLog();
+  const blob = new Blob(['\ufeff', await logText()], { type:'text/plain' }), name = `zeitstrahl-protokoll_${zipStamp()}.txt`;
+  if (useShare()){ try { const f = new File([blob], name, { type:'text/plain' }); if (navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f] }); return; } } catch (e){ if (e && e.name === 'AbortError') return; } }
+  downloadBlob(blob, name);
+}
+
 /* ========== Speichern ========== */
 let saveChain = Promise.resolve(), statusTimer = 0;
 function setStatus(msg, err = false, keep = false){
@@ -1019,11 +1129,10 @@ function saveData(){
       }
       if (!S.data.appVersion || cmpVer(S.data.appVersion, VERSION) < 0) S.data.appVersion = VERSION;   // höchste Version behalten
       await S.src.write('zeitstrahl.json', JSON.stringify(S.data, null, 2));
-      if (S.src.fileMode){ S.dirty = true; updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); }
+      if (S.src.fileMode){ S.rev++; S.dirty = true; closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); }
       else setStatus(S.src.demo ? 'Beispiel: nur im Speicher' : '✓ Gespeichert');
     } catch (err){
-      setStatus('FEHLER beim Speichern', true);
-      alert('Speichern fehlgeschlagen:\n' + err.message + '\n\nDeine Änderungen sind noch im Fenster. Nicht schliessen, Berechtigung prüfen (Menü → Zurück zur Startseite → «Zuletzt … fortsetzen» und erneut erlauben).');
+      fail('Die Änderung konnte nicht übernommen werden.', err, { retry:saveData, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' });
     }
   });
   return saveChain;
@@ -1065,7 +1174,7 @@ const colOf = e => (S.cats[e.kat] || {}).farbe || NOCAT;
 const nc = col => col === NOCAT ? ' nocat' : '';
 /* Standardbild: Kachel mit Jahreszahl (a = Datumsobjekt oder null) */
 function tileHtml(a, col){
-  const ty = a ? String(a.y) : '—', L = ty.length, cls = a && a.bc ? (L >= 5 ? ' xs' : L === 4 ? ' s' : '') : '';
+  const ty = a ? (a.bc ? yr(a.y) : String(a.y)) : '—', L = ty.length, cls = a && a.bc ? (L >= 8 ? ' xxs' : L >= 5 ? ' xs' : L === 4 ? ' s' : '') : '';
   return `<div class="tile${nc(col)}" style="--c:${col}"><span class="ty${cls}">${esc(ty)}</span>${a && a.bc ? '<span class="tz">v. Chr.</span>' : ''}</div>`;
 }
 function makeCard(e, col, left, top, dim, CW, CH, wide){
@@ -1085,9 +1194,9 @@ function barGeom(e){
   if (S.st){ const i = e.a.ya, j = e.b ? e.b.ya : i; return { l: S.pad + S.st.cum[i] * S.ppd + 2, r: S.pad + S.st.cum[j + 1] * S.ppd - 2 }; }
   const l = e.x, r = e.b ? dayToX(e.b.day) : e.x; return { l, r: Math.max(r, l + 8) };
 }
-const yearOf = p => p.bc ? `${p.y} v. Chr.` : String(p.y);
+const yearOf = p => p.bc ? `${yr(p.y)} v. Chr.` : String(p.y);
 const barDates = e => { if (S.st) return ''; if (e.ende === 'heute') return `seit ${yearOf(e.a)}`; if (!e.b || yearOf(e.a) === yearOf(e.b)) return yearOf(e.a);
-  return e.a.bc && e.b.bc ? `${e.a.y}–${e.b.y} v. Chr.` : `${yearOf(e.a)}–${yearOf(e.b)}`; };
+  return e.a.bc && e.b.bc ? `${yr(e.a.y)}–${yr(e.b.y)} v. Chr.` : `${yearOf(e.a)}–${yearOf(e.b)}`; };
 const hasIcon = e => e.bild !== 'keins';
 const nameNeed = (e, txt = e.titel) => Math.min(30, String(txt).length * .5 + 1.6 + (hasIcon(e) ? 1.4 : 0)), dateNeed = e => barDates(e) ? barDates(e).length * .42 + .9 : 0;
 /* Kurzform für schmale Balken: das letzte Wort, aber nur wenn es sicher ein Nachname ist (2–4 Wörter, gross, mind. 3 Buchstaben, kein Punkt, kein «und») */
@@ -1344,7 +1453,7 @@ function renderTicks(){
   const lb = (x, t, row) => h += `<b class="lb r${row}" style="left:${x + 4}px">${t}</b>`;
   if (S.bcW > 0){
     /* v.-Chr.-Stationen und Bruchmarke */
-    S.bcYears.forEach((ya, i) => { const x = S.pad + (i + .5) * S.bcSlot; ln(x, true); lb(x, `${1 - ya} v. Chr.`, 2); });
+    S.bcYears.forEach((ya, i) => { const x = S.pad + (i + .5) * S.bcSlot; ln(x, true); lb(x, `${yr(1 - ya)} v. Chr.`, 2); });
     const e1 = S.pad + S.bcSlot * S.bcYears.length, bx = e1 + (S.bcW - S.bcSlot * S.bcYears.length) / 2;
     h += `<b class="brk" style="left:${bx - 9}px">//</b>`;
     if (S.gridEl) g += `<i class="gl brk-line" style="left:${bx}px"></i>`;
@@ -1378,7 +1487,7 @@ function centerAxis(){ const vp = $('#viewport'); if (S.view === 'achse' && S.ax
 function setZoom(n, ax){
   const vp = $('#viewport'), d = xToDay(vp.scrollLeft + ax);
   S.ppd = Math.min(S.maxPpd, Math.max(S.minPpd, n)); layout();
-  vp.scrollLeft = dayToX(d) - ax; centerAxis();
+  vp.scrollLeft = dayToX(d) - ax; centerAxis(); syncZoomActive();
 }
 /* «Alles» = Überblick über OVERVIEW_YEARS Jahre rund um die aktuelle Position (am Anfang die ersten, am Ende die letzten).
    Bei Zeitstrahlen, die kürzer sind: wirklich alles. */
@@ -1403,10 +1512,41 @@ function overview(){
   }
   centerAxis();
 }
+/* Zoom-Stufen 100 / 500 / 1000 Jahre: nur die, die kürzer sind als der Zeitstrahl (bei 10 Jahren oder bei Stationen keine); dahinter immer «Alles» */
+const ZOOM_STEPS = [100, 500, 1000];
+const zoomSteps = () => !S.data || S.st ? [] : ZOOM_STEPS.filter(y => S.tmax - S.t0 > y * 365.25 * 1.2);
+const stepPpd = y => Math.min(S.maxPpd, Math.max(S.minPpd, vpW() * .92 / (y * 365.25)));
 function syncZoomLabel(){
-  const b = $('#zAll'), long = !!S.data && isLongSpan();
-  b.textContent = long ? OVERVIEW_YEARS + ' J.' : 'Alles';
-  b.title = long ? `${OVERVIEW_YEARS} Jahre um die aktuelle Position (0)` : 'Alles zeigen (0)';
+  const box = $('#zPre'); box.textContent = '';
+  zoomSteps().forEach((y, i) => {
+    const b = el('button', 'btn zp'); b.type = 'button'; b.dataset.y = y; b.title = `${y} Jahre`; b.setAttribute('aria-label', `${y} Jahre zeigen`);
+    const w = [8, 15, 22][i];
+    b.innerHTML = `<svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true"><path d="M${13 - w / 2} 3v6M${13 + w / 2} 3v6M${13 - w / 2} 6H${13 + w / 2}" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>`;
+    b.onclick = () => zoomYears(y); box.append(b);
+  });
+  syncZoomActive();
+}
+/* aktive Stufe hervorheben (auch nach Zoom mit Mausrad, + oder −) */
+function syncZoomActive(){
+  document.querySelectorAll('#zPre .zp').forEach(b => b.classList.toggle('on', Math.abs(S.ppd / stepPpd(Number(b.dataset.y)) - 1) < .03));
+  $('#zAll').classList.toggle('on', !!S.data && Math.abs(S.ppd / S.minPpd - 1) < .03);
+}
+/* eine Stufe: so viele Jahre um die aktuelle Mitte (am Anfang die ersten, am Ende die letzten) */
+function zoomYears(y){
+  if (!S.data) return;
+  const vp = $('#viewport'), c = xToDay(vp.scrollLeft + vp.clientWidth / 2), win = y * 365.25;
+  S.ppd = stepPpd(y); layout();
+  if (!isBc(c)){
+    const lo = dayToX(S.t0) - vp.clientWidth * .04;
+    vp.scrollLeft = Math.min(Math.max(dayToX(c - win / 2) - vp.clientWidth * .04, lo), Math.max(lo, endScrollLeft()));
+  }
+  centerAxis(); renderTicks(); syncZoomActive();
+}
+/* «Alles»: die ganze Spanne auf einmal */
+function showAll(){
+  if (!S.data) return;
+  if (S.st || !isLongSpan()){ setZoom(S.minPpd, $('#viewport').clientWidth / 2); syncZoomActive(); return; }
+  S.ppd = S.minPpd; layout(); $('#viewport').scrollLeft = Math.max(0, S.pad - vpW() * .03); centerAxis(); renderTicks(); syncZoomActive();
 }
 function select(e, center = true){
   if (S.sel && S.sel.el) S.sel.el.classList.remove('sel');
@@ -1427,7 +1567,7 @@ function metaText(){
   const n = S.events.length; if (!S.data || !n) return '';
   let lo = S.events[0].a, hi = S.events[0].b || S.events[0].a;
   for (const e of S.events){ if (e.a.ya < lo.ya) lo = e.a; const end = e.b || e.a; if (end.ya > hi.ya) hi = end; }
-  const yl = p => p.st ? p.label : p.bc ? `${p.y} v. Chr.` : String(p.y);
+  const yl = p => p.st ? p.label : p.bc ? `${yr(p.y)} v. Chr.` : String(p.y);
   const span = lo.ya === hi.ya ? yl(lo) : `${yl(lo)} – ${yl(hi)}`;
   const cnt = S.vis.length !== n ? `${S.vis.length} von ${n} ${S.st ? 'Einträgen' : 'Ereignissen'}` : `${n} ${S.st ? (n === 1 ? 'Eintrag' : 'Einträge') : (n === 1 ? 'Ereignis' : 'Ereignisse')}`;
   return `<span class="meta">Umfang: ${esc(span)} · ${cnt}</span>`;
@@ -1506,7 +1646,9 @@ async function shrinkImage(file, max = 2000){
   } catch { return file; }
 }
 async function stageImage(file){
-  file = await shrinkImage(file);
+  try { file = await inMemory(await shrinkImage(file)); }            // eigene Kopie: das Originalbild darf danach gelöscht werden
+  catch (e){ fail('Das Bild konnte nicht gelesen werden.', e); return null; }
+  log('Bild eingefügt', { typ:file.type, bytes:file.size });
   if (file.size > 12e6){ alert(`Das Bild ist sehr gross (${(file.size / 1048576).toFixed(0)} MB) und liess sich nicht verkleinern. Bitte vorher in der Grösse reduzieren (z.B. mit «Vorschau» am Mac) oder ein kleineres Bild nehmen.`); return null; }
   const ext = imgExt(file); if (!ext) return null;
   let base = slug((file.name || '').replace(/\.[^.]+$/, ''));
@@ -2167,8 +2309,8 @@ async function buildZip(root, entries, onProgress){
   const enc = new TextEncoder(), parts = [], central = []; let offset = 0, n = 0;
   const u16 = (v, a, i) => { a[i] = v & 255; a[i + 1] = (v >>> 8) & 255; };
   const u32 = (v, a, i) => { a[i] = v & 255; a[i + 1] = (v >>> 8) & 255; a[i + 2] = (v >>> 16) & 255; a[i + 3] = (v >>> 24) & 255; };
-  for (const { path, blob } of entries){
-    const name = enc.encode(root + '/' + path), size = blob.size, crc = await crcOf(blob), t = dosDateTime(blob.lastModified);
+  for (const { path, blob, crc: known } of entries){
+    const name = enc.encode(root + '/' + path), size = blob.size, crc = known ?? await crcOf(blob), t = dosDateTime(blob.lastModified);
     if (size >= 0xFFFFFFFF || offset >= 0xFFFFFFFF) throw new Error('Die Daten sind für eine Zip-Datei zu gross (über 4 GB). Bitte den Ordner direkt kopieren.');
     const lh = new Uint8Array(30 + name.length);
     u32(0x04034b50, lh, 0); u16(20, lh, 4); u16(0x0800, lh, 6); u16(0, lh, 8); u16(t.time, lh, 10); u16(t.date, lh, 12);
@@ -2186,20 +2328,38 @@ async function buildZip(root, entries, onProgress){
   u32(0x06054b50, end, 0); u16(n, end, 8); u16(n, end, 10); u32(central.reduce((a, c) => a + c.length, 0), end, 12); u32(offset, end, 16);
   return new Blob([...parts, ...central, end], { type:'application/zip' });
 }
+/* Alle Dateien für die Zip einsammeln. Eine einzelne unlesbare Datei (z.B. ein Bild) verhindert das Sichern nicht, sie wird gemeldet. */
+async function collectFiles(src){
+  const entries = [], missing = [], paths = (await src.list()).filter(p => !skipExport(p));
+  if (!paths.includes('zeitstrahl.json')) paths.push('zeitstrahl.json');
+  for (const path of paths.sort()){
+    try { const blob = await src.file(path); entries.push({ path, blob, crc: await crcOf(blob) }); }
+    catch (e){
+      if (path === 'zeitstrahl.json' && S.src === src && S.data){ const blob = new Blob([JSON.stringify(S.data, null, 2)], { type:'application/json' }); entries.push({ path, blob }); }
+      else { missing.push(path); log('Datei nicht lesbar', path + '  ' + errInfo(e)); }
+    }
+  }
+  return { entries, missing };
+}
+/* Fertige Zip prüfen: lesbar, und zeitstrahl.json ist vollständig darin */
+async function checkZip(blob){
+  const files = await unzipBlob(blob), j = files.get('zeitstrahl.json');
+  if (!Array.isArray(JSON.parse(await j.text()).events)) throw new Error('Die Zip-Datei ist unvollständig.');
+}
 async function exportZip(){
   if (!S.data) return;
   const adm = $('#admin');
   try {
     adm.classList.add('show'); setStatus('Export läuft …', false, true);
     await saveChain;                                            // ausstehende Speicherungen abwarten
-    const paths = (await S.src.list()).filter(p => !skipExport(p)).sort();
-    const entries = [];
-    for (const path of paths) entries.push({ path, blob: await S.src.file(path) });
+    const { entries, missing } = await collectFiles(S.src);
     const root = slug(S.data.titel || S.src.name) || 'zeitstrahl';
     const blob = await buildZip(root, entries, (i, n) => setStatus(`Export … ${i}/${n}`, false, true));
     const how = await deliverFile(blob, `${root}_${zipStamp()}.zip`);
-    setStatus(how === 'abort' ? 'Nicht gesichert (abgebrochen)' : `✓ Gesichert: ${entries.length} Dateien, ${(blob.size / 1048576).toFixed(1)} MB`);
-  } catch (err){ setStatus('FEHLER beim Export', true); alert('Export fehlgeschlagen:\n' + err.message); }
+    log('Beispiel sichern', { wie:how, dateien:entries.length, bytes:blob.size });
+    setStatus(how === 'abort' ? 'Nicht gesichert (abgebrochen)' : how === 'blocked' ? 'Bitte nochmals «Sichern» tippen' : how === 'download' ? 'Zip-Datei erstellt' : `✓ Gesichert: ${entries.length} Dateien, ${(blob.size / 1048576).toFixed(1)} MB`);
+    noticeMissing('Einige Dateien sind nicht lesbar und fehlen:', missing);
+  } catch (err){ fail('Sichern hat nicht geklappt.', err, { retry:exportZip }); }
   finally { setTimeout(() => adm.classList.remove('show'), 5000); }
 }
 
@@ -2391,7 +2551,7 @@ async function exportWeb(selfHtml = SELF, pw = null){
     downloadBlob(blob, `${root}_webseite_${stampNow()}.zip`);
     setStatus(`✓ Export als Webseite${pw ? ' (mit Passwort)' : ''}: ${entries.length} Dateien, ${(blob.size / 1048576).toFixed(1)} MB`);
     if (entries.length > 100) alert(`Der Export enthält ${entries.length} Dateien. GitHub nimmt über die Weboberfläche höchstens 100 Dateien pro Vorgang an: bitte in mehreren Etappen hochladen (Anleitung in LIES-MICH.txt).`);
-  } catch (err){ setStatus('FEHLER beim Export', true); alert('Export fehlgeschlagen:\n' + err.message); }
+  } catch (err){ fail('Der Export hat nicht geklappt.', err); }
   finally { setTimeout(() => adm.classList.remove('show'), 5000); }
 }
 async function startWeb(cfg){
@@ -2420,8 +2580,8 @@ function printPlan(fmt, Wc, Hc){
 }
 /* «1800» = 1800, «-500» oder «500 v. Chr.» = 500 v. Chr.; leer = unbegrenzt. Ergebnis: astronomisches Jahr (1 v. Chr. = 0) */
 function parseYearInput(str){
-  str = String(str || '').trim(); if (!str) return { ya:null };
-  const m = str.match(/^([-−])?\s*(\d{1,4})\s*(v\.?\s*chr\.?)?$/i); if (!m || !+m[2]) return { err:true };
+  str = String(str || '').trim().replace(/(\d)['’ʼ](?=\d{3})/g, '$1'); if (!str) return { ya:null };
+  const m = str.match(/^([-−])?\s*(\d{1,7})\s*(v\.?\s*chr\.?)?$/i); if (!m || !+m[2] || (!m[1] && !m[3] && m[2].length > 4)) return { err:true };
   return { ya: m[1] || m[3] ? 1 - +m[2] : +m[2] };
 }
 function openPdfDialog(fmt){
@@ -2502,7 +2662,7 @@ document.addEventListener('click', ev => { if (!ev.target.closest('#menu')) $('#
 function showStart(){
   if (S.dirty && !confirm('Es gibt ungesicherte Änderungen. Trotzdem zur Startseite wechseln?')) return;
   $('#menu').hidden = true; $('#verwarn').hidden = true; if (S.editing) setEditing(false);
-  closeDetail(); closeSearch(false); hideInfobox(); $('#stPop').hidden = true; S.data = null; S.sel = null; S.story = null; applyBg();
+  closeDetail(); closeSearch(false); hideInfobox(); closeBar(); $('#stPop').hidden = true; S.data = null; S.sel = null; S.story = null; applyBg();
   document.body.classList.add('start'); const vp = $('#viewport'); vp.scrollLeft = 0; vp.scrollTop = 0;
   $('#welcome').hidden = false; $('#viewtools').hidden = true; $('#admin').hidden = true;
   $('#ttl').textContent = 'Zeitstrahl'; document.title = 'Zeitstrahl'; $('#caption').className = 'hint'; $('#caption').innerHTML = '';
@@ -2512,6 +2672,7 @@ $('#mSettings').onclick = () => { $('#menu').hidden = true; openSettings(); };
 $('#mStories').onclick = () => { $('#menu').hidden = true; openStories(); };
 $('#mInfobox').onclick = () => { $('#menu').hidden = true; showInfobox(); };
 $('#mMarks').onclick = () => { $('#menu').hidden = true; toggleMarks(); };
+$('#mLog').onclick = () => { $('#menu').hidden = true; downloadLog(); };
 $('#mExportAll').onclick = () => { $('#menu').hidden = true; openExportDialog(); };
 $('#btnSave').onclick = saveFile;
 /* Strg+S bzw. ⌘S: Sichern (statt «Seite speichern» des Browsers) */
@@ -2546,7 +2707,7 @@ document.addEventListener('keydown', ev => {
   else if ((k === 'n' || k === 'N') && S.editing){ ev.preventDefault(); openEditor(null, newEventDefaults()); }
   else if (k === '+' || k === '=') setZoom(S.ppd * 1.4, vp.clientWidth / 2);
   else if (k === '-') setZoom(S.ppd / 1.4, vp.clientWidth / 2);
-  else if (k === '0') overview();
+  else if (k === '0') showAll();
   else if (k === 'b' || k === 'B') setView(S.view === 'achse' ? 'bahnen' : 'achse');
   else if ((k === 's' || k === 'S') && (S.data.stories || []).length){ ev.preventDefault(); const sel = $('#storySel'); try { sel.showPicker(); } catch { sel.focus(); } }
   else if (k === 'Home' && stepList().length){ ev.preventDefault(); select(stepList()[0]); }
@@ -2569,7 +2730,7 @@ let tk = 0; $('#viewport').addEventListener('scroll', () => { cancelAnimationFra
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.data){ fitLegend(); layout(); } }, 150); });
 $('#zIn').onclick = () => setZoom(S.ppd * 1.4, $('#viewport').clientWidth / 2);
 $('#zOut').onclick = () => setZoom(S.ppd / 1.4, $('#viewport').clientWidth / 2);
-$('#zAll').onclick = overview;
+$('#zAll').onclick = showAll;
 
 /* ========== Thema, Vollbild ========== */
 function toggleTheme(){
@@ -2696,8 +2857,13 @@ async function unzipBlob(blob){
   return files;
 }
 async function openZipFile(file){
-  try { const files = await unzipBlob(file); await loadFrom(new ZipSource(String(file.name || 'Zeitstrahl').replace(/\.zip$/i, ''), files)); }
-  catch (err){ alert('Die Datei konnte nicht geöffnet werden:\n' + err.message); }
+  closeBar(); log('Zip öffnen', { name:file.name, bytes:file.size, geaendert:file.lastModified ? new Date(file.lastModified).toISOString() : '?' });
+  try {
+    if (!file.size) throw new Error('Diese Zip-Datei ist leer (0 Bytes). Bitte eine andere, frühere Datei öffnen.');
+    const files = await unzipBlob(await inMemory(file, 'application/zip'));      // ganz in den Arbeitsspeicher: das Original wird danach nicht mehr gebraucht
+    await loadFrom(new ZipSource(String(file.name || 'Zeitstrahl').replace(/\.zip$/i, ''), files));
+    log('Geöffnet', { dateien:files.size, eintraege:S.data && S.data.events ? S.data.events.length : 0 });
+  } catch (err){ fail('Die Datei konnte nicht geöffnet werden.', err); }
 }
 /* ========== Version «Einfach / Erweitert» (nur Startseite und Setup; wird nicht gemerkt, Standard ist einfach) ========== */
 let ADV = false;
@@ -2799,63 +2965,105 @@ function updateFileStatus(){
   if (!S.src || !S.src.fileMode) return;
   const fs = $('#fileStatus');
   if (S.dirty){ fs.textContent = '● Ungesichert'; fs.className = 'dirty'; fs.title = 'Ungesichert'; }
-  else if (S.savedAt){ fs.textContent = (S.savedHow === 'download' ? '✓ Heruntergeladen ' : '✓ Gesichert ') + S.savedAt.toTimeString().slice(0, 5); fs.className = ''; fs.title = fs.textContent.slice(2); }
+  else if (S.savedAt){ fs.textContent = '✓ Gesichert ' + S.savedAt.toTimeString().slice(0, 5); fs.className = ''; fs.title = fs.textContent.slice(2); }
   else { fs.textContent = ''; fs.className = ''; }
   $('#btnSave').className = 'btn' + (S.dirty ? ' primary' : '');
 }
 /* Zip im Voraus vorbereiten: Das Teilen-Menü des iPad darf nur direkt nach dem Tippen geöffnet werden, ein langes Warten dazwischen blockiert es */
 let zipTimer = 0, draftTimer = 0;
-function scheduleZip(){ clearTimeout(zipTimer); S.zipReady = null; S.zipVer++; zipTimer = setTimeout(() => prepareZip().catch(() => {}), 1200); }
+function scheduleZip(){ clearTimeout(zipTimer); S.zipReady = null; S.zipVer++; zipTimer = setTimeout(() => prepareZip().catch(e => log('Zip vorbereiten', errInfo(e))), 1200); }
 async function prepareZip(){
-  const src = S.src; if (!src || !src.fileMode) return null;
+  const src = S.src; if (!src || !src.fileMode || !S.data) return null;
   const ver = ++S.zipVer; await saveChain;
-  const entries = []; for (const path of (await src.list()).sort()) entries.push({ path, blob: await src.file(path) });
-  const root = slug(S.data.titel || src.name) || 'zeitstrahl', blob = await buildZip(root, entries);
-  if (ver === S.zipVer && S.src === src) S.zipReady = { blob, root };
-  return S.zipReady;
+  const rev = S.rev, root = slug(S.data.titel || src.name) || 'zeitstrahl', { entries, missing } = await collectFiles(src);
+  const blob = await buildZip(root, entries); await checkZip(blob);
+  const z = { blob, root, rev, missing, n:entries.length };
+  if (ver === S.zipVer && S.src === src) S.zipReady = z;
+  return z;                                                        // immer das eigene Ergebnis, auch wenn inzwischen eine neuere Vorbereitung läuft
 }
 /* Dateiname mit Datum und Uhrzeit, z.B. epochen_2026-11-24_14-05.zip: die neueste Datei ist leicht zu finden */
 const zipStamp = () => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}_${pad2(t.getHours())}-${pad2(t.getMinutes())}`; };
-/* Ausliefern: iPad über das Teilen-Menü; Chrome/Edge mit «Speichern unter» (Abbruch wird erkannt); sonst als Download (Abbruch nicht erkennbar) */
+/* iPad/iPhone (auch mit Tastatur und Trackpad) und andere Touch-Geräte: Teilen-Menü */
+const useShare = () => isIOS() || matchMedia('(hover:none)').matches;
+/* Ausliefern: iPad über das Teilen-Menü; Chrome/Edge mit «Speichern unter»; sonst als Download.
+   'share' und 'saved' = sicher gespeichert, 'abort' = abgebrochen, 'blocked' = nochmals tippen, 'download' = Ergebnis unbekannt (Rückfrage) */
 async function deliverFile(blob, name){
   const f = new File([blob], name, { type:'application/zip' });
-  if (matchMedia('(hover:none)').matches && navigator.canShare && navigator.canShare({ files:[f] })){
+  if (useShare() && navigator.canShare && navigator.canShare({ files:[f] })){
     try { await navigator.share({ files:[f], title:name }); return 'share'; }
-    catch (e){ if (e && e.name === 'AbortError') return 'abort'; if (e && e.name === 'NotAllowedError') return 'blocked'; }
+    catch (e){ if (e && e.name === 'AbortError') return 'abort'; log('Teilen-Menü', errInfo(e)); if (e && e.name === 'NotAllowedError') return 'blocked'; }
   }
   if (window.showSaveFilePicker){
     let h = null;
     try { h = await showSaveFilePicker({ suggestedName:name, types:[{ description:'Zeitstrahl (Zip-Datei)', accept:{ 'application/zip':['.zip'] } }] }); }
-    catch (e){ if (e && e.name === 'AbortError') return 'abort'; }      // anderer Fehler (z.B. Dialog nicht erlaubt): weiter als Download
-    if (h){ const w = await h.createWritable(); await w.write(blob); await w.close(); return 'saved'; }
+    catch (e){ if (e && e.name === 'AbortError') return 'abort'; log('Speichern unter nicht möglich', errInfo(e)); }      // weiter als Download
+    if (h){
+      let w = null;
+      try {
+        w = await h.createWritable(); await w.write(blob); await w.close(); w = null;
+        const got = await h.getFile(); if (got.size !== blob.size) throw new Error(`Datei unvollständig (${got.size} von ${blob.size} Bytes)`);
+        await checkZip(got); return 'saved';
+      } catch (e){                                                 // nicht geschrieben: leere Datei wegräumen, dann als Download anbieten
+        log('Speichern unter fehlgeschlagen', errInfo(e));
+        try { if (w) await w.abort(); } catch {}
+        try { if ((await h.getFile()).size === 0 && h.remove) await h.remove(); } catch {}
+      }
+    }
   }
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 30000);
   return 'download';
 }
+function markSaved(z){
+  closeBar(); if (z.rev === S.rev) S.dirty = false;                // seither geändert: bleibt «Ungesichert»
+  S.savedAt = new Date(); setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.blob.size });
+  noticeMissing('Gesichert, aber einige Dateien sind nicht lesbar und fehlen:', z.missing);
+}
+/* Download: Der Browser meldet nicht, ob die Datei wirklich gespeichert wurde. Deshalb nachfragen; bis zum «Ja» bleibt der Status unverändert. */
+function askSaved(z){
+  setStatus('');
+  showBar({ text:'Wurde die Datei gespeichert?', buttons:[['Ja', () => markSaved(z), { primary:true }], ['Nein, nochmals sichern', () => { log('Rückfrage: nicht gespeichert'); saveFile(); }]] });
+}
+let preparing = false;
 async function saveFile(){
   if (S.src && S.src.demo && !S.src.fileMode) return exportZip();     // Beispiel: als eigene Zip-Datei sichern
-  if (!S.src || !S.src.fileMode) return;
-  const b = $('#btnSave');
+  if (!S.src || !S.src.fileMode || preparing) return;
+  const b = $('#btnSave'), src = S.src;
   try {
-    await saveChain;
-    if (!S.zipReady){ b.disabled = true; b.textContent = 'Wird vorbereitet …'; try { await prepareZip(); } finally { b.disabled = false; b.textContent = 'Sichern'; } }
-    const z = S.zipReady; if (!z) throw new Error('Die Datei konnte nicht vorbereitet werden.');
-    const how = await deliverFile(z.blob, `${z.root}_${zipStamp()}.zip`);
+    closeBar(); clearTimeout(zipTimer); await saveChain;
+    let z = S.zipReady;
+    if (!z){ preparing = true; b.disabled = true; b.textContent = 'Wird vorbereitet …'; try { z = await prepareZip(); } finally { preparing = false; b.disabled = false; b.textContent = 'Sichern'; } }
+    if (!z) throw new Error('Die Datei konnte nicht vorbereitet werden.');
+    const name = `${z.root}_${zipStamp()}.zip`, how = await deliverFile(z.blob, name);
+    log('Sichern', { wie:how, name, dateien:z.n, bytes:z.blob.size, fehlt:z.missing.length });
+    if (S.src !== src) return;
     if (how === 'blocked'){ setStatus('Datei ist bereit: bitte nochmals «Sichern» tippen', false, true); return; }
-    if (how === 'abort'){ setStatus('Nicht gesichert (abgebrochen)'); }
-    else { S.dirty = false; S.savedAt = new Date(); S.savedHow = how; setStatus(''); persistDraft(); }
+    if (how === 'abort') setStatus('Nicht gesichert (abgebrochen)');
+    else if (how === 'download') askSaved(z);
+    else markSaved(z);
     updateFileStatus();
-  } catch (err){ b.disabled = false; b.textContent = 'Sichern'; setStatus('FEHLER beim Sichern', true); alert('Sichern fehlgeschlagen:\n' + err.message); }
+  } catch (err){ fail('Sichern hat nicht geklappt.', err, { retry:saveFile, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' }); }
 }
 /* Entwurf im Browser: nur ein Notnagel (Safari kann Browser-Speicher nach längerer Pause löschen) — verlassen soll man sich auf «Sichern» */
 function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 2000); }
+/* Der Inhalt wird als Bytes abgelegt, nicht als Datei-Verweis (Safari verliert solche Verweise); Schlüssel «entwurf2», ältere Entwürfe unter «entwurf» bleiben lesbar */
 async function persistDraft(){
   const src = S.src; if (!src || !src.fileMode || !S.data) return;
-  try { const files = []; for (const p of await src.list()) files.push([p, await src.file(p)]);
-    await idbSet('entwurf', { name: src.name, titel: S.data.titel, at: Date.now(), dirty: S.dirty, files }); } catch {}
+  try {
+    const files = []; for (const p of await src.list()){ try { const f = await src.file(p); files.push([p, { b: await f.arrayBuffer(), t: f.type || '' }]); } catch (e){ log('Entwurf: nicht lesbar', p); } }
+    if (S.src !== src || !S.data) return;
+    if (await idbSet('entwurf2', { name: src.name, titel: S.data.titel, at: Date.now(), dirty: S.dirty, files })) idbSet('entwurf', null);
+  } catch (e){ log('Entwurf', errInfo(e)); }
 }
-function resumeDraft(dr){ return loadFrom(new ZipSource(dr.name, new Map(dr.files))).then(() => { S.dirty = !!dr.dirty; updateFileStatus(); if (S.dirty) scheduleZip(); }); }
+async function resumeDraft(dr){
+  log('Entwurf fortsetzen', { dateien:dr.files.length });
+  const files = new Map(), weg = [];
+  for (const [p, v] of dr.files){ try { files.set(p, v && v.b ? new Blob([v.b], { type:v.t || mimeOf(p) }) : await inMemory(v, mimeOf(p))); } catch (e){ weg.push(p); log('Entwurf: nicht lesbar', p + '  ' + errInfo(e)); } }
+  if (!files.has('zeitstrahl.json')) return fail('Der Entwurf ist nicht mehr lesbar.', new Error('Bitte die zuletzt gesicherte Zip-Datei öffnen.'));
+  await loadFrom(new ZipSource(dr.name, files)); if (!S.src || S.src.files !== files) return;
+  S.dirty = !!dr.dirty; updateFileStatus(); if (S.dirty) scheduleZip();
+  noticeMissing('Entwurf geöffnet, aber einige Dateien sind nicht lesbar:', weg);
+}
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistDraft(); });
 addEventListener('pagehide', persistDraft);
@@ -2870,10 +3078,12 @@ async function openFolder(){
 }
 async function importFolder(src){
   try {
-    const files = new Map(); for (const p of await src.list()) files.set(p, await src.file(p));
-    if (!files.has('zeitstrahl.json')){ alert(`In «${src.name}» wurde keine Datei zeitstrahl.json gefunden.`); return; }
-    await loadFrom(new ZipSource(src.name, files));
-  } catch (err){ alert('Der Ordner konnte nicht gelesen werden:\n' + err.message); }
+    log('Ordner öffnen', src.name);
+    const files = new Map(), weg = [];
+    for (const p of await src.list()){ try { files.set(p, await inMemory(await src.file(p), mimeOf(p))); } catch (e){ if (p === 'zeitstrahl.json') throw e; weg.push(p); } }
+    if (!files.has('zeitstrahl.json')) throw new Error(`In «${src.name}» wurde keine Datei zeitstrahl.json gefunden.`);
+    await loadFrom(new ZipSource(src.name, files)); noticeMissing('Geöffnet, aber einige Dateien sind nicht lesbar:', weg);
+  } catch (err){ fail('Der Ordner konnte nicht geöffnet werden.', err); }
 }
 $('#dirInput').onchange = ev => { const f = [...ev.target.files]; if (f.length) importFolder(new ListSource(f)); ev.target.value = ''; };
 $('#btnOpen').onclick = openFolder;
@@ -2887,6 +3097,7 @@ $('#btnZip').onclick = () => $('#zipInput').click();
 $('#zipInput').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) openZipFile(f); };
 $('#btnNew').onclick = startNew;
 (async () => {
+  log('Start', `Version ${VERSION}, ${navigator.userAgent || ''}`);
   if (WEB){ await startWeb(WEB); return; }
   const canFolder = !!window.showDirectoryPicker, ios = isIOS();
   setMode(false);
@@ -2895,11 +3106,11 @@ $('#btnNew').onclick = startNew;
   if (ios) $('#warn').textContent = 'Sichern auf dem iPad über das Teilen-Menü (Dateien, OneDrive, Teams).';
   const h = await idbGet('last');
   document.querySelectorAll('.exfaces').forEach(f => { (f.dataset.k || '').split(',').filter(Boolean).forEach(k => { const u = DEMO_IMG['bilder/' + k + '.webp']; if (!u) return; const im = el('img'); im.alt = ''; im.src = u; if (k === 'veitsdom' || k === 'crash') im.className = 'sq'; f.append(im); }); });
-  const dr = await idbGet('entwurf');
+  const dOld = await idbGet('entwurf'), dNew = await idbGet('entwurf2'), dr = dNew && (!dOld || dNew.at >= dOld.at) ? dNew : dOld;
   if (dr && Array.isArray(dr.files) && dr.files.length){
     const b = $('#btnDraft'); b.querySelector('span').textContent = `«${dr.titel || dr.name}», ${ago(dr.at)}${dr.dirty ? ' (ungesichert)' : ''}`; b.hidden = false; $('#btnDraftX').hidden = false;
     b.onclick = () => resumeDraft(dr);
-    $('#btnDraftX').onclick = async () => { if (confirm('Entwurf verwerfen?')){ await idbSet('entwurf', null); b.hidden = true; $('#btnDraftX').hidden = true; } };
+    $('#btnDraftX').onclick = async () => { if (confirm('Entwurf verwerfen?')){ await idbSet('entwurf', null); await idbSet('entwurf2', null); b.hidden = true; $('#btnDraftX').hidden = true; } };
   }
   caption(null);
 })();

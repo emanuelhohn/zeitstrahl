@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Zeitstrahl · Version 2.2 (2026-11-23) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
+<!-- Zeitstrahl · Version 2.8.1 (2026-12-10) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="author" content="eho">
-<meta name="version" content="2.2">
+<meta name="version" content="2.8.1">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitstrahl</title>
 <style>
@@ -386,6 +386,15 @@ body.start #legend,body.start #caption{display:none}
 .presets{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .5rem;align-items:center}
 .presetlbl{font-size:.8rem;color:var(--mute);margin-right:.15rem}
 .presets .preset{background:color-mix(in srgb,var(--accent) 9%,var(--panel));border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.trail{margin:.9rem 0 .3rem;display:grid;gap:.4rem}
+.trail details{border:1px solid var(--line);border-radius:.5rem;padding:.5rem .8rem}
+.trail details.hot{border-left:5px solid var(--danger)}
+.trail summary{cursor:pointer}
+.trail summary b{font-weight:700;margin-right:.5rem}
+.trail .hotm{display:block;color:var(--danger);font-size:.85rem;margin-top:.15rem}
+.trail ul{list-style:none;margin:.5rem 0 .2rem;padding:0;font-size:.85rem;max-height:18rem;overflow:auto}
+.trail li{display:grid;grid-template-columns:4.6rem 1fr auto;gap:.7rem;padding:.15rem 0;border-top:1px solid var(--line)}
+.trail li span{color:var(--mute);font-variant-numeric:tabular-nums}
 .catactions{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem}
 .linkbtn{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:.85rem;padding:.2rem}
 .catdot{width:.9rem;height:.9rem;border-radius:50%;flex:none}
@@ -396,7 +405,7 @@ body.start #legend,body.start #caption{display:none}
 :root[data-bg=hellgrau]:not([data-theme=dark]){--bg:#ebebea}
 :root[data-bg=blaugrau]:not([data-theme=dark]){--bg:#e8edf2}
 /* Nur-Ansicht-Modus (Export für GitHub Pages): alles zum Bearbeiten und Exportieren ausblenden */
-body.web #btnEdit,body.web #btnAdd,body.web #btnSave,body.web #fileStatus,body.web #mFolder,body.web #mSettings,body.web #mStories,body.web #mLog,body.web #mExportAll{display:none}
+body.web #btnEdit,body.web #btnAdd,body.web #btnSave,body.web #fileStatus,body.web #mFolder,body.web #mSettings,body.web #mStories,body.web #mLog,body.web #mTrail,body.web #mExportAll{display:none}
 body.web #admin{opacity:1}
 /* PDF-Export: eine eigene Druckseite, der Rest der App wird beim Drucken ausgeblendet */
 #printroot{display:none;--panel:#fff;--ink:#1d1d1b;--mute:#6a675f;--line:#d3cec3;--axis:#2a2a28;--shadow:0 1px 2px rgba(0,0,0,.12);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -449,6 +458,7 @@ body.web #admin{opacity:1}
   <button id="mInfobox" hidden>Infobox anzeigen</button>
   <button id="mMarks" hidden>Markierungen ausblenden (M)</button>
   <button id="mExportAll">Exportieren …</button>
+  <button id="mTrail">Verlauf …</button>
   <button id="mTheme">Hell / Dunkel (T)</button>
   <button id="mFs">Vollbild (F)</button>
   <div class="info" id="mInfo"></div>
@@ -513,7 +523,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.8', VERSION_DATE = '2026-12-08', AUTHOR = 'eho';
+const VERSION = '2.8.1', VERSION_DATE = '2026-12-10', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -966,7 +976,8 @@ async function loadFrom(src){
       await src.write('zeitstrahl.json', JSON.stringify(data, null, 2));
     } else { alert(`In «${src.name}» wurde keine Datei zeitstrahl.json gefunden.`); return; }
   }
-  setData(src, data);
+  const tr = src.fileMode || src.demo ? await readTrail(src) : null;
+  setData(src, data); startTrail(tr);
 }
 function recomputeSpan(){
   if (S.st){ S.t0 = 0; S.tmax = S.st.n; updateMetrics(); return; }
@@ -987,7 +998,7 @@ function recomputeSpan(){
 }
 function setData(src, data){
   assetCache.clear(); thumbCache.clear(); iconCache.clear(); iconDone.clear();
-  hideInfobox(); S.src = src; S.data = data; S.hidden.clear(); S.stHidden = new Set(); $('#stPop').hidden = true; S.marks = true; S.sel = null; S.det = null; S.bakDone = false; S.story = null; S.search = null; S.noteCache = null; $('#searchbar').hidden = true; $('#q').value = '';
+  hideInfobox(); S.src = src; S.data = data; S.trail = null; S.hidden.clear(); S.stHidden = new Set(); $('#stPop').hidden = true; S.marks = true; S.sel = null; S.det = null; S.bakDone = false; S.story = null; S.search = null; S.noteCache = null; $('#searchbar').hidden = true; $('#q').value = '';
   data.kategorien = data.kategorien || []; data.events = data.events || []; data.stories = data.stories || [];
   data.events.forEach(e => { if (!e.id) e.id = uniqueId(slug(e.titel)); });
   try { S.view = localStorage.getItem('zeitstrahl-view:' + src.name) === 'bahnen' ? 'bahnen' : 'achse'; } catch { S.view = 'achse'; }
@@ -1129,6 +1140,7 @@ function saveData(){
       }
       if (!S.data.appVersion || cmpVer(S.data.appVersion, VERSION) < 0) S.data.appVersion = VERSION;   // höchste Version behalten
       await S.src.write('zeitstrahl.json', JSON.stringify(S.data, null, 2));
+      trailDiff('n', 'g', 'd'); writeTrail();
       if (S.src.fileMode){ S.rev++; S.dirty = true; closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); }
       else setStatus(S.src.demo ? 'Beispiel: nur im Speicher' : '✓ Gespeichert');
     } catch (err){
@@ -1136,6 +1148,87 @@ function saveData(){
     }
   });
   return saveChain;
+}
+
+/* ========== Verlauf (ab 2.8.1) ==========
+   Hält fest, wann Einträge erstellt, geändert oder gelöscht wurden. Liegt als eigene Datei in der Zip, nicht im Webseiten-Export.
+   Einträge, die beim Öffnen da sind, ohne dass die App sie erstellt hat, gelten als «ausserhalb der App» entstanden.
+   Ein Fehler hier darf Öffnen und Sichern nie verhindern. */
+const TRAIL = 'verlauf.dat', TRAIL_SINCE = '2.8.1';
+const TRAIL_TXT = { n:'neu', g:'geändert', d:'gelöscht', x:'ausserhalb der App entstanden', y:'ausserhalb der App geändert', z:'ausserhalb der App gelöscht', a:`bereits vor Version ${TRAIL_SINCE} vorhanden`, v:'aus dem Beispiel', k:'Verlauf beschädigt oder von Hand geändert' };
+const trailSum = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+const nowSec = () => Math.floor(Date.now() / 1000);
+const newTrail = () => ({ seit:nowSec(), ev:[], fp:Object.create(null), touched:new Set() });      // ev: [Sekunde, Art, id]; fp: id → Prüfsumme des Eintrags
+function packTrail(T){ const t = b64(new TextEncoder().encode(JSON.stringify({ v:1, seit:T.seit, ev:T.ev, fp:T.fp }))); return t + '.' + trailSum('zeitstrahl' + t); }
+function unpackTrail(text){                                        // unlesbar oder Prüfsumme falsch: bad
+  const [t, sum] = String(text).trim().split('.');
+  try {
+    const o = JSON.parse(new TextDecoder().decode(unb64(t))); if (!Array.isArray(o.ev) || !o.fp) throw 0;
+    return { seit:+o.seit || nowSec(), ev:o.ev.filter(x => Array.isArray(x) && x[0] > 0 && TRAIL_TXT[x[1]]), fp:Object.assign(Object.create(null), o.fp), touched:new Set(), bad:trailSum('zeitstrahl' + t) !== sum };
+  } catch { return { ...newTrail(), bad:true }; }
+}
+async function readTrail(src){ try { return unpackTrail(await src.text(TRAIL)); } catch { return null; } }      // null = Datei fehlt
+function writeTrail(){ try { if (S.trail && S.src && S.src.canWrite) S.src.write(TRAIL, new Blob([packTrail(S.trail)])).catch(e => log('Verlauf', errInfo(e))); } catch (e){ log('Verlauf', errInfo(e)); } }
+/* Vergleicht die Einträge mit dem letzten Stand und notiert die Unterschiede unter den angegebenen Arten */
+function trailDiff(neu, mod, weg){
+  try {
+    const T = S.trail; if (!T || !S.data) return;
+    const now = nowSec(), seen = new Set();
+    for (const e of S.data.events){
+      const id = String(e.id); if (seen.has(id)) continue; seen.add(id);
+      const h = trailSum(JSON.stringify(e)), old = T.fp[id];
+      if (old === undefined) T.ev.push([now, neu, id]);
+      else if (old !== h || T.touched.has(id)){
+        const last = T.ev.findLast ? T.ev.findLast(x => x[2] === id) : [...T.ev].reverse().find(x => x[2] === id);
+        if (!(mod === 'g' && last && (last[1] === 'g' || last[1] === 'n') && now - last[0] < 300)) T.ev.push([now, mod, id]);      // mehrmals nacheinander bearbeitet: einmal notieren
+      }
+      T.fp[id] = h;
+    }
+    for (const id of Object.keys(T.fp)) if (!seen.has(id)){ T.ev.push([now, weg, id]); delete T.fp[id]; }
+    T.touched.clear();
+  } catch (e){ log('Verlauf', errInfo(e)); }
+}
+function startTrail(tr){
+  try {
+    if (!S.src || !S.data || !(S.src.fileMode || S.src.demo)) return;
+    S.trail = tr || newTrail();
+    if (tr && tr.bad) S.trail.ev.push([nowSec(), 'k', '']);
+    const v = String(S.data.appVersion || ''), alt = /^\d+(\.\d+)*$/.test(v) && cmpVer(v, TRAIL_SINCE) < 0;
+    trailDiff(tr ? 'x' : S.src.demo ? 'v' : alt ? 'a' : 'x', 'y', 'z');
+    writeTrail();
+  } catch (e){ log('Verlauf', errInfo(e)); }
+}
+/* Nach Sitzungen gruppiert (Pause über 45 Minuten = neue Sitzung), neuste zuerst */
+function trailSessions(T){
+  const out = []; let cur = null;
+  for (const x of [...T.ev].sort((a, b) => a[0] - b[0])){
+    if (!cur || x[0] - cur.bis > 2700) out.push(cur = { von:x[0], bis:x[0], ev:[], z:{}, schnell:0 });
+    cur.bis = x[0]; cur.ev.push(x); cur.z[x[1]] = (cur.z[x[1]] || 0) + 1;
+  }
+  for (const s of out){ const t = s.ev.filter(x => x[1] === 'n').map(x => x[0]); for (let i = 0, j = 0; j < t.length; j++){ while (t[j] - t[i] > 60) i++; s.schnell = Math.max(s.schnell, j - i + 1); } }
+  return out.reverse();
+}
+function openTrailDialog(){
+  if (!S.data || WEB) return;
+  const T = S.trail, sh = $('#pdfsheet'), titel = new Map(S.data.events.map(e => [String(e.id), e.titel]));
+  const hm = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, tag = d => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
+  const list = T ? trailSessions(T) : [];
+  const html = list.map(s => {
+    const a = new Date(s.von * 1000), b = new Date(s.bis * 1000), warn = [];
+    if (s.schnell >= 5) warn.push(`${s.schnell} neue Einträge innerhalb einer Minute`);
+    if (s.z.x) warn.push(`${s.z.x} ${s.z.x === 1 ? 'Eintrag' : 'Einträge'} ausserhalb der App entstanden (beim Öffnen festgestellt)`);
+    if (s.z.y) warn.push(`${s.z.y} ${s.z.y === 1 ? 'Eintrag' : 'Einträge'} ausserhalb der App geändert (beim Öffnen festgestellt)`);
+    if (s.z.k) warn.push(TRAIL_TXT.k);
+    const sum = ['n', 'g', 'd', 'z', 'a', 'v'].filter(k => s.z[k]).map(k => `${s.z[k]} ${TRAIL_TXT[k]}`).join(', ');
+    return `<details${warn.length ? ' class="hot"' : ''}><summary><b>${tag(a)}, ${hm(a)}${hm(a) === hm(b) && tag(a) === tag(b) ? '' : '–' + (tag(a) === tag(b) ? '' : tag(b) + ', ') + hm(b)}</b>${sum}${warn.map(w => `<span class="hotm">${esc(w)}</span>`).join('')}</summary><ul>`
+      + s.ev.map(([t, k, id]) => { const d = new Date(t * 1000); return `<li><span>${hm(d)}:${pad2(d.getSeconds())}</span><div>${esc(titel.get(id) ?? id)}</div><span>${TRAIL_TXT[k]}</span></li>`; }).join('') + '</ul></details>';
+  }).join('');
+  sh.innerHTML = `<button class="sheet-x" id="v-x" aria-label="Schliessen">✕</button><h2>Verlauf</h2>
+    <div class="hintline">Zeigt, wann Einträge erstellt, geändert oder gelöscht wurden. Der Verlauf wird in der Zip-Datei mitgespeichert.</div>
+    <div class="trail">${html || '<div class="hintline">Noch nichts aufgezeichnet.</div>'}</div>
+    <div class="actions"><span class="sp"></span><button class="btn" id="v-close">Schliessen</button></div>`;
+  $('#v-x').onclick = $('#v-close').onclick = () => $('#pdfdlg').hidden = true;
+  $('#pdfdlg').hidden = false; $('#v-close').focus(); sh.scrollTop = 0;
 }
 
 /* ========== Layout ========== */
@@ -1845,7 +1938,7 @@ async function saveEditor(){
     const note = $('#f-notiz').value;
     if (note.trim()){
       if (!raw.notiz) raw.notiz = `notizen/${raw.id}.md`;
-      if (note !== ED.noteOrig) await S.src.write(raw.notiz, note.replace(/\s+$/, '') + '\n');
+      if (note !== ED.noteOrig){ await S.src.write(raw.notiz, note.replace(/\s+$/, '') + '\n'); if (S.trail) S.trail.touched.add(raw.id); }
     } else if (raw.notiz){ delete raw.notiz; }
     for (const [p, blob] of ED.pending){
       const rel = '../' + p;
@@ -2523,7 +2616,7 @@ async function exportWeb(selfHtml = SELF, pw = null){
     }
     const html = buildWebHtml(selfHtml, pw ? 'Zeitstrahl (geschützt)' : titel, cfg);
     await saveChain;
-    const paths = (await S.src.list()).filter(p => !skipExport(p)).sort();
+    const paths = (await S.src.list()).filter(p => !skipExport(p) && p !== TRAIL).sort();      // der Verlauf wird nicht veröffentlicht
     const entries = [{ path:'index.html', blob:new Blob([html], { type:'text/html' }) }, { path:'LIES-MICH.txt', blob:new Blob([webReadme(!!pw)], { type:'text/plain' }) }];
     const data = [];                                           // alle Dateien unter daten/: { key: Pfad ohne daten/, blob }
     for (const path of paths) data.push({ key:path, blob: await S.src.file(path) });
@@ -2673,6 +2766,7 @@ $('#mStories').onclick = () => { $('#menu').hidden = true; openStories(); };
 $('#mInfobox').onclick = () => { $('#menu').hidden = true; showInfobox(); };
 $('#mMarks').onclick = () => { $('#menu').hidden = true; toggleMarks(); };
 $('#mLog').onclick = () => { $('#menu').hidden = true; downloadLog(); };
+$('#mTrail').onclick = () => { $('#menu').hidden = true; openTrailDialog(); };
 $('#mExportAll').onclick = () => { $('#menu').hidden = true; openExportDialog(); };
 $('#btnSave').onclick = saveFile;
 /* Strg+S bzw. ⌘S: Sichern (statt «Seite speichern» des Browsers) */

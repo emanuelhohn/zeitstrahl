@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Zeitstrahl · Version 2.8.1 (2026-12-10) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
+<!-- Zeitstrahl · Version 2.8.2 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="author" content="eho">
-<meta name="version" content="2.8.1">
+<meta name="version" content="2.8.2">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitstrahl</title>
 <style>
@@ -523,7 +523,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.8.1', VERSION_DATE = '2026-12-10', AUTHOR = 'eho';
+const VERSION = '2.8.2', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -698,11 +698,22 @@ class ListSource {
   async list(){ return [...this.map.keys()].filter(p => !skipExport(p)); }
 }
 /* Datei-Modus: der ganze Zeitstrahl liegt als Zip im Arbeitsspeicher (iPad/Safari/Firefox ohne Ordnerzugriff, oder Zip-Datei geöffnet) */
+/* Inhalt als Bytes im Fenster selbst (ab 2.8.2): Safari kann Datei-Verweise (Blobs) verlieren, Bytes nicht. Ein Blob entsteht erst bei Gebrauch, immer frisch. */
+class MemFile {
+  constructor(u8, type = ''){ this.u8 = u8; this.type = type; this.size = u8.byteLength; }
+  blob(){ return new Blob([this.u8], { type:this.type }); }
+  slice(...a){ return this.blob().slice(...a); }
+  async arrayBuffer(){ return this.u8.slice().buffer; }
+  async text(){ return new TextDecoder().decode(this.u8); }
+}
 class ZipSource {
   constructor(name, files){ this.name = name; this.files = files; this.canWrite = true; this.fileMode = true; }
-  async file(path){ const f = this.files.get(path); if (!f) throw notFound(path); return f; }
-  async text(path){ return (await this.file(path)).text(); }
-  async write(path, data){ this.files.set(path, data instanceof Blob ? data : new Blob([data])); }
+  raw(path){ const f = this.files.get(path); if (!f) throw notFound(path); return f; }
+  async file(path){ const f = this.raw(path); return f instanceof MemFile ? f.blob() : f; }
+  async text(path){ return this.raw(path).text(); }
+  async keep(path){ const f = this.files.get(path); if (!(f instanceof Blob)) return; const m = new MemFile(new Uint8Array(await f.arrayBuffer()), f.type); if (this.files.get(path) === f) this.files.set(path, m); }
+  async keepAll(){ for (const p of [...this.files.keys()]){ try { await this.keep(p); } catch (e){ log('Datei nicht lesbar', p + '  ' + errInfo(e)); } } }
+  async write(path, data){ this.files.set(path, data instanceof Blob ? data : new Blob([data])); await this.keep(path); }
   async list(){ return [...this.files.keys()].filter(p => !skipExport(p)); }
 }
 /* Nur-Ansicht-Modus (Export für GitHub Pages): liest den Zeitstrahl per Web-Abruf aus dem Ordner daten/ neben der Seite */
@@ -976,6 +987,7 @@ async function loadFrom(src){
       await src.write('zeitstrahl.json', JSON.stringify(data, null, 2));
     } else { alert(`In «${src.name}» wurde keine Datei zeitstrahl.json gefunden.`); return; }
   }
+  if (src.keepAll) await src.keepAll();
   const tr = src.fileMode || src.demo ? await readTrail(src) : null;
   setData(src, data); startTrail(tr);
 }
@@ -1008,7 +1020,7 @@ function setData(src, data){
   $('#ttl').textContent = data.titel || src.name; document.title = winTitle(data.titel || src.name);
   document.body.classList.remove('start'); $('#welcome').hidden = true; $('#viewtools').hidden = false; $('#admin').hidden = false;
   { const fm = !!src.fileMode;                                   // Datei-Modus: Sichern-Knopf und Status sichtbar
-    S.dirty = false; S.zipReady = null; S.savedAt = null; S.zipVer++; S.rev++; closeBar();
+    S.dirty = false; S.zipReady = null; S.savedAt = null; S.unsaved = null; S.draftKey = ''; S.zipVer++; S.rev++; closeBar();
     document.body.classList.toggle('filemode', fm);
     $('#fileStatus').hidden = !fm; $('#btnSave').hidden = !(fm || src.demo);          // Beispiele: «Sichern» speichert eine eigene Kopie
     updateFileStatus(); }
@@ -1141,7 +1153,7 @@ function saveData(){
       if (!S.data.appVersion || cmpVer(S.data.appVersion, VERSION) < 0) S.data.appVersion = VERSION;   // höchste Version behalten
       await S.src.write('zeitstrahl.json', JSON.stringify(S.data, null, 2));
       trailDiff('n', 'g', 'd'); writeTrail();
-      if (S.src.fileMode){ S.rev++; S.dirty = true; closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); }
+      if (S.src.fileMode){ S.rev++; S.dirty = true; countUnsaved(); closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); remind(); }
       else setStatus(S.src.demo ? 'Beispiel: nur im Speicher' : '✓ Gespeichert');
     } catch (err){
       fail('Die Änderung konnte nicht übernommen werden.', err, { retry:saveData, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' });
@@ -2462,9 +2474,10 @@ async function exportZip(){
 const WEBMARK = '/*WEB_' + 'START*/null/*WEB_' + 'END*/';
 const vorPath = p => thumbPath(p).replace(/(^|\/)_vorschau\//, '$1vorschau/');
 const stampNow = () => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
+const URL_TTL = 10 * 60000;                                       // so lange bleibt ein Download-Link gültig (Safari fragt zuerst, ob Downloads erlaubt sind)
 function downloadBlob(blob, name){
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 20000);
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, URL_TTL);
 }
 function buildWebHtml(self, titel, cfg = { base:'daten/' }){
   if (!self || self.length < 40000 || self.split(WEBMARK).length !== 2 || !self.includes('const VERSION'))
@@ -3070,8 +3083,9 @@ async function prepareZip(){
   const src = S.src; if (!src || !src.fileMode || !S.data) return null;
   const ver = ++S.zipVer; await saveChain;
   const rev = S.rev, root = slug(S.data.titel || src.name) || 'zeitstrahl', { entries, missing } = await collectFiles(src);
-  const blob = await buildZip(root, entries); await checkZip(blob);
-  const z = { blob, root, rev, missing, n:entries.length };
+  const bytes = new Uint8Array(await (await buildZip(root, entries)).arrayBuffer()), z = { bytes, root, rev, missing, n:entries.length };
+  Object.defineProperty(z, 'blob', { get: () => new Blob([bytes], { type:'application/zip' }) });      // bei jedem Sichern eine frische Datei aus einem Stück
+  await checkZip(z.blob);
   if (ver === S.zipVer && S.src === src) S.zipReady = z;
   return z;                                                        // immer das eigene Ergebnis, auch wenn inzwischen eine neuere Vorbereitung läuft
 }
@@ -3105,19 +3119,44 @@ async function deliverFile(blob, name){
     }
   }
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 30000);
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, URL_TTL);
   return 'download';
 }
 function markSaved(z){
-  closeBar(); if (z.rev === S.rev) S.dirty = false;                // seither geändert: bleibt «Ungesichert»
-  S.savedAt = new Date(); setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.blob.size });
+  closeBar(); S.unsaved = null; if (z.rev === S.rev) S.dirty = false; else countUnsaved();      // seither geändert: bleibt «Ungesichert»
+  S.savedAt = new Date(); setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.bytes.length });
   noticeMissing('Gesichert, aber einige Dateien sind nicht lesbar und fehlen:', z.missing);
 }
 /* Download: Der Browser meldet nicht, ob die Datei wirklich gespeichert wurde. Deshalb nachfragen; bis zum «Ja» bleibt der Status unverändert. */
 function askSaved(z){
   setStatus('');
-  showBar({ text:'Wurde die Datei gespeichert?', buttons:[['Ja', () => markSaved(z), { primary:true }], ['Nein, nochmals sichern', () => { log('Rückfrage: nicht gespeichert'); saveFile(); }]] });
+  showBar({ text:'Wurde die Datei gespeichert?', sub: isSafari() ? 'Liegt statt der Zip-Datei ein Ordner in den Downloads, hat Safari sie entpackt. Auch der Ordner lässt sich wieder öffnen (Startseite: «Erweitert», «Ordner öffnen …»).' : '', buttons:[['Ja', () => markSaved(z), { primary:true }], ['Nein', () => { log('Rückfrage: nicht gespeichert'); otherWays(z); }]] });
 }
+/* Der Download hat nicht geklappt: andere Wege anbieten */
+const isSafari = () => /safari/i.test(navigator.userAgent || '') && !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent || '');
+function otherWays(z){
+  persistDraft();
+  const src = S.src, name = `${z.root}_${zipStamp()}.zip`, f = new File([z.bytes], name, { type:'application/zip' }), buttons = [];
+  if (z.bytes.length < 4e7) buttons.push(['Auf anderem Weg herunterladen', () => {
+    const a = el('a'); a.href = 'data:application/zip;base64,' + b64(z.bytes); a.download = name; document.body.append(a); a.click(); setTimeout(() => a.remove(), 60000);
+    log('Sichern (anderer Weg)', { name, bytes:z.bytes.length }); askSaved(z); }, { primary:true }]);
+  if (navigator.canShare && navigator.canShare({ files:[f] })) buttons.push(['Teilen …', async () => {
+    try { await navigator.share({ files:[f], title:name }); log('Sichern (Teilen)', name); if (S.src === src) askSaved(z); } catch (e){ log('Teilen-Menü', errInfo(e)); if (S.src === src) otherWays(z); } }]);
+  buttons.push(['Nochmals wie vorher', () => saveFile()]);
+  showBar({ text:'Nicht gesichert. Die Änderungen sind noch in diesem Fenster, bitte offen lassen.', buttons, x:true,
+    sub: isSafari() ? 'Safari lädt in fixierten Tabs keine Dateien herunter. Hilft kein anderer Weg: die Adresse in einem normalen Tab öffnen, dort «Entwurf fortsetzen» und «Sichern».' : '' });
+}
+/* Ans Sichern erinnern: nach 10 Änderungen oder 10 Minuten seit der letzten Erinnerung, nie über einem offenen Fenster */
+const REMIND = 10;
+function countUnsaved(){ const t = Date.now(); if (!S.unsaved) S.unsaved = { at:t, n:0, remAt:t, remN:0 }; S.unsaved.n++; }
+function remind(){
+  const u = S.unsaved; if (!u || !S.dirty || !S.data || !S.src || !S.src.fileMode || !$('#bar').hidden || u.n === u.remN) return;
+  if (u.n - u.remN < REMIND && Date.now() - u.remAt < REMIND * 60000) return;
+  if (['#editor', '#settings', '#stories', '#pdfdlg', '#setupdlg', '#detail'].some(q => !$(q).hidden)) return;
+  u.remAt = Date.now(); u.remN = u.n; const min = Math.round((Date.now() - u.at) / 60000);
+  showBar({ text:`Noch nicht gesichert: ${u.n} ${u.n === 1 ? 'Änderung' : 'Änderungen'}${min ? ` in ${min} Min.` : ''}`, sub:'Die Änderungen liegen erst in diesem Browser.', buttons:[['Jetzt sichern', () => saveFile(), { primary:true }]], x:true });
+}
+setInterval(remind, 30000);
 let preparing = false;
 async function saveFile(){
   if (S.src && S.src.demo && !S.src.fileMode) return exportZip();     // Beispiel: als eigene Zip-Datei sichern
@@ -3129,7 +3168,7 @@ async function saveFile(){
     if (!z){ preparing = true; b.disabled = true; b.textContent = 'Wird vorbereitet …'; try { z = await prepareZip(); } finally { preparing = false; b.disabled = false; b.textContent = 'Sichern'; } }
     if (!z) throw new Error('Die Datei konnte nicht vorbereitet werden.');
     const name = `${z.root}_${zipStamp()}.zip`, how = await deliverFile(z.blob, name);
-    log('Sichern', { wie:how, name, dateien:z.n, bytes:z.blob.size, fehlt:z.missing.length });
+    log('Sichern', { wie:how, name, dateien:z.n, bytes:z.bytes.length, fehlt:z.missing.length });
     if (S.src !== src) return;
     if (how === 'blocked'){ setStatus('Datei ist bereit: bitte nochmals «Sichern» tippen', false, true); return; }
     if (how === 'abort') setStatus('Nicht gesichert (abgebrochen)');
@@ -3143,10 +3182,19 @@ function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(pers
 /* Der Inhalt wird als Bytes abgelegt, nicht als Datei-Verweis (Safari verliert solche Verweise); Schlüssel «entwurf2», ältere Entwürfe unter «entwurf» bleiben lesbar */
 async function persistDraft(){
   const src = S.src; if (!src || !src.fileMode || !S.data) return;
+  if (!S.dirty && !S.savedAt) return;                              // nur geöffnet, nichts geändert: ein vorhandener Entwurf bleibt
+  const key = `${S.rev}|${S.dirty}`; if (key === S.draftKey) return;      // schon abgelegt
   try {
-    const files = []; for (const p of await src.list()){ try { const f = await src.file(p); files.push([p, { b: await f.arrayBuffer(), t: f.type || '' }]); } catch (e){ log('Entwurf: nicht lesbar', p); } }
+    const files = [], weg = [];
+    for (const p of await src.list()){
+      try { const f = src.raw(p); files.push([p, { b: await f.arrayBuffer(), t: f.type || '' }]); }
+      catch (e){ if (p === 'zeitstrahl.json') files.push([p, { b: new TextEncoder().encode(JSON.stringify(S.data, null, 2)).buffer, t:'application/json' }]); else { weg.push(p); log('Entwurf: nicht lesbar', p); } }
+    }
+    if (weg.length){                                                // Unlesbares aus dem bisherigen Entwurf übernehmen statt verlieren
+      const prev = await idbGet('entwurf2'); if (prev && prev.name === src.name && Array.isArray(prev.files)) for (const f of prev.files) if (weg.includes(f[0])) files.push(f);
+    }
     if (S.src !== src || !S.data) return;
-    if (await idbSet('entwurf2', { name: src.name, titel: S.data.titel, at: Date.now(), dirty: S.dirty, files })) idbSet('entwurf', null);
+    if (await idbSet('entwurf2', { name: src.name, titel: S.data.titel, at: Date.now(), dirty: S.dirty, files })){ S.draftKey = key; idbSet('entwurf', null); }
   } catch (e){ log('Entwurf', errInfo(e)); }
 }
 async function resumeDraft(dr){
@@ -3155,7 +3203,8 @@ async function resumeDraft(dr){
   for (const [p, v] of dr.files){ try { files.set(p, v && v.b ? new Blob([v.b], { type:v.t || mimeOf(p) }) : await inMemory(v, mimeOf(p))); } catch (e){ weg.push(p); log('Entwurf: nicht lesbar', p + '  ' + errInfo(e)); } }
   if (!files.has('zeitstrahl.json')) return fail('Der Entwurf ist nicht mehr lesbar.', new Error('Bitte die zuletzt gesicherte Zip-Datei öffnen.'));
   await loadFrom(new ZipSource(dr.name, files)); if (!S.src || S.src.files !== files) return;
-  S.dirty = !!dr.dirty; updateFileStatus(); if (S.dirty) scheduleZip();
+  S.dirty = !!dr.dirty; S.draftKey = `${S.rev}|${S.dirty}`; updateFileStatus(); if (S.dirty) scheduleZip();
+  if (S.dirty) showBar({ text:'Dieser Entwurf ist noch nicht gesichert.', sub:'Er liegt nur in diesem Browser.', buttons:[['Jetzt sichern', () => saveFile(), { primary:true }]], x:true });
   noticeMissing('Entwurf geöffnet, aber einige Dateien sind nicht lesbar:', weg);
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };

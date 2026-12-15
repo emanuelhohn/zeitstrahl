@@ -1077,16 +1077,17 @@ function refresh(){
 }
 
 /* ========== Meldungsleiste unten (Rückfragen und Fehler) ========== */
-function closeBar(){ const b = $('#bar'); b.hidden = true; b.textContent = ''; }
+let barNo = 0;                                                     // zählt die Meldungen, damit eine zeitgesteuerte nur sich selbst schliesst
+function closeBar(){ const b = $('#bar'); barNo++; b.hidden = true; b.textContent = ''; }
 /* buttons: [Beschriftung, Aktion, { primary, keep }] – keep lässt die Leiste offen */
 function showBar({ text, sub = '', tech = '', err = false, buttons = [], x = false }){
-  const b = $('#bar'); b.textContent = ''; b.className = err ? 'err' : '';
+  const b = $('#bar'); barNo++; b.textContent = ''; b.className = err ? 'err' : '';
   const t = el('div', 'bt'); t.textContent = text; b.append(t);
   if (sub){ const p = el('div', 'bs'); p.textContent = sub; b.append(p); }
   if (tech){ const p = el('div', 'bk'); p.textContent = tech; b.append(p); }
   const row = el('div', 'bb');
   for (const [name, fn, o = {}] of buttons){
-    const k = el('button', 'btn' + (o.primary ? ' primary' : '')); k.type = 'button'; k.textContent = name;
+    const k = el('button', o.link ? 'linkbtn' : 'btn' + (o.primary ? ' primary' : '')); k.type = 'button'; k.textContent = name;
     k.onclick = () => { if (!o.keep) closeBar(); fn(); }; row.append(k);
   }
   b.append(row);
@@ -3072,7 +3073,7 @@ function updateFileStatus(){
   if (!S.src || !S.src.fileMode) return;
   const fs = $('#fileStatus');
   if (S.dirty){ fs.textContent = '● Ungesichert'; fs.className = 'dirty'; fs.title = 'Ungesichert'; }
-  else if (S.savedAt){ fs.textContent = '✓ Gesichert ' + S.savedAt.toTimeString().slice(0, 5); fs.className = ''; fs.title = fs.textContent.slice(2); }
+  else if (S.savedAt){ fs.textContent = (S.savedZip ? '✓ Zip erstellt ' : '✓ Gesichert ') + S.savedAt.toTimeString().slice(0, 5); fs.className = ''; fs.title = fs.textContent.slice(2); }
   else { fs.textContent = ''; fs.className = ''; }
   $('#btnSave').className = 'btn' + (S.dirty ? ' primary' : '');
 }
@@ -3094,7 +3095,7 @@ const zipStamp = () => { const t = new Date(); return `${t.getFullYear()}-${pad2
 /* iPad/iPhone (auch mit Tastatur und Trackpad) und andere Touch-Geräte: Teilen-Menü */
 const useShare = () => isIOS() || matchMedia('(hover:none)').matches;
 /* Ausliefern: iPad über das Teilen-Menü; Chrome/Edge mit «Speichern unter»; sonst als Download.
-   'share' und 'saved' = sicher gespeichert, 'abort' = abgebrochen, 'blocked' = nochmals tippen, 'download' = Ergebnis unbekannt (Rückfrage) */
+   'share' und 'saved' = sicher gespeichert, 'abort' = abgebrochen, 'blocked' = nochmals tippen, 'download' = Ergebnis unbekannt */
 async function deliverFile(blob, name){
   const f = new File([blob], name, { type:'application/zip' });
   if (useShare() && navigator.canShare && navigator.canShare({ files:[f] })){
@@ -3124,27 +3125,31 @@ async function deliverFile(blob, name){
 }
 function markSaved(z){
   closeBar(); S.unsaved = null; if (z.rev === S.rev) S.dirty = false; else countUnsaved();      // seither geändert: bleibt «Ungesichert»
-  S.savedAt = new Date(); setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.bytes.length });
+  S.savedAt = new Date(); S.savedZip = false; setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.bytes.length });
   noticeMissing('Gesichert, aber einige Dateien sind nicht lesbar und fehlen:', z.missing);
 }
-/* Download: Der Browser meldet nicht, ob die Datei wirklich gespeichert wurde. Deshalb nachfragen; bis zum «Ja» bleibt der Status unverändert. */
-function askSaved(z){
-  setStatus('');
-  showBar({ text:'Wurde die Datei gespeichert?', sub: isSafari() ? 'Liegt statt der Zip-Datei ein Ordner in den Downloads, hat Safari sie entpackt. Auch der Ordner lässt sich wieder öffnen (Startseite: «Erweitert», «Ordner öffnen …»).' : '', buttons:[['Ja', () => markSaved(z), { primary:true }], ['Nein', () => { log('Rückfrage: nicht gespeichert'); otherWays(z); }]] });
+/* Download (Firefox, Safari): Der Browser meldet nicht, ob die Datei angekommen ist. Deshalb melden, was sicher stimmt («Zip erstellt»), ohne Rückfrage.
+   Der Entwurf im Browser bleibt als Sicherheitsnetz erhalten. */
+function markCreated(z, name){
+  S.unsaved = null; if (z.rev === S.rev) S.dirty = false; else countUnsaved();
+  S.savedAt = new Date(); S.savedZip = true; setStatus(''); updateFileStatus(); persistDraft();
+  showBar({ text:'✓ Zip-Datei erstellt', sub:`${name}, zu finden unter «Downloads» oder am gewählten Ort.` + (isSafari() ? ' Safari entpackt sie je nach Einstellung zu einem Ordner.' : ''), buttons:[['Nicht gefunden?', () => { log('Zip nicht gefunden'); otherWays(z); }, { link:true }]], x:true });
+  const n = barNo; setTimeout(() => { if (n === barNo) closeBar(); }, 12000);
+  noticeMissing('Zip-Datei erstellt, aber einige Dateien sind nicht lesbar und fehlen:', z.missing);
 }
 /* Der Download hat nicht geklappt: andere Wege anbieten */
 const isSafari = () => /safari/i.test(navigator.userAgent || '') && !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent || '');
 function otherWays(z){
-  persistDraft();
+  S.dirty = true; updateFileStatus(); persistDraft();
   const src = S.src, name = `${z.root}_${zipStamp()}.zip`, f = new File([z.bytes], name, { type:'application/zip' }), buttons = [];
   if (z.bytes.length < 4e7) buttons.push(['Auf anderem Weg herunterladen', () => {
     const a = el('a'); a.href = 'data:application/zip;base64,' + b64(z.bytes); a.download = name; document.body.append(a); a.click(); setTimeout(() => a.remove(), 60000);
-    log('Sichern (anderer Weg)', { name, bytes:z.bytes.length }); askSaved(z); }, { primary:true }]);
+    log('Sichern (anderer Weg)', { name, bytes:z.bytes.length }); markCreated(z, name); }, { primary:true }]);
   if (navigator.canShare && navigator.canShare({ files:[f] })) buttons.push(['Teilen …', async () => {
-    try { await navigator.share({ files:[f], title:name }); log('Sichern (Teilen)', name); if (S.src === src) askSaved(z); } catch (e){ log('Teilen-Menü', errInfo(e)); if (S.src === src) otherWays(z); } }]);
+    try { await navigator.share({ files:[f], title:name }); log('Sichern (Teilen)', name); if (S.src === src) markSaved(z); } catch (e){ log('Teilen-Menü', errInfo(e)); if (S.src === src) otherWays(z); } }]);
   buttons.push(['Nochmals wie vorher', () => saveFile()]);
-  showBar({ text:'Nicht gesichert. Die Änderungen sind noch in diesem Fenster, bitte offen lassen.', buttons, x:true,
-    sub: isSafari() ? 'Safari lädt in fixierten Tabs keine Dateien herunter. Hilft kein anderer Weg: die Adresse in einem normalen Tab öffnen, dort «Entwurf fortsetzen» und «Sichern».' : '' });
+  showBar({ text:'Andere Wege zum Sichern', buttons, x:true,
+    sub: 'Die Änderungen sind noch in diesem Fenster, bitte offen lassen.' + (isSafari() ? ' Safari lädt in fixierten Tabs keine Dateien herunter. Hilft kein anderer Weg: die Adresse in einem normalen Tab öffnen, dort «Entwurf fortsetzen» und «Sichern».' : '') });
 }
 /* Ans Sichern erinnern: nach 10 Änderungen oder 10 Minuten seit der letzten Erinnerung, nie über einem offenen Fenster */
 const REMIND = 10;
@@ -3172,7 +3177,7 @@ async function saveFile(){
     if (S.src !== src) return;
     if (how === 'blocked'){ setStatus('Datei ist bereit: bitte nochmals «Sichern» tippen', false, true); return; }
     if (how === 'abort') setStatus('Nicht gesichert (abgebrochen)');
-    else if (how === 'download') askSaved(z);
+    else if (how === 'download') markCreated(z, name);
     else markSaved(z);
     updateFileStatus();
   } catch (err){ fail('Sichern hat nicht geklappt.', err, { retry:saveFile, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' }); }

@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Zeitstrahl · Version 2.8.2 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
+<!-- Zeitstrahl · Version 2.8.3 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="author" content="eho">
-<meta name="version" content="2.8.2">
+<meta name="version" content="2.8.3">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitstrahl</title>
 <style>
@@ -424,6 +424,10 @@ body.web #admin{opacity:1}
   #printroot{display:block!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.mkd{display:flex;flex-direction:column;gap:.1rem;width:7rem;flex:none}
+.mkd input[type=text]{width:100%}
+.form .mkd label{display:flex;align-items:center;gap:.3rem;margin:0;font-size:.75rem;font-weight:400;color:var(--mute);cursor:pointer}
+.form .mkd input[type=checkbox]{width:auto;flex:none;margin:0}
 .mini.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 </head>
@@ -523,7 +527,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.8.2', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
+const VERSION = '2.8.3', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -999,6 +1003,7 @@ function recomputeSpan(){
   if (S.data) for (const m of S.data.markierungen || []){                                   // Markierungen gehören zur Achse (sonst würden Bereiche am Rand abgeschnitten)
     if (m.aktiv === false) continue;
     for (const [v, end] of [[m.von, false], [m.art === 'bereich' ? m.bis : null, true]]){ if (!v) continue; const p = parseDate(v, end); if (p && !p.bc) ad.push(p.day); }
+    if (m.art === 'bereich' && isBcDate(m.von) && !isBcDate(m.bis)) ad.push(daysFromCivil(1, 1, 1));      // beginnt vor Christus: Achse ab Jahr 1
   }
   if (ad.length){ S.t0 = Math.min(...ad) - 30; S.tmax = Math.max(...ad) + 30;
     if (S.bcYears.length) S.t0 = Math.min(S.t0, daysFromCivil(1, 1, 1)); }   // mit Einträgen v. Chr.: Achse ab Jahr 1, damit die Abstände nach Christus stimmen (gestaucht ist nur v. Chr.)
@@ -1348,9 +1353,20 @@ function makeBar(e, col, top, dim, BH){
 const RASTER = [10, 50, 100];
 const hasMarks = () => !!(S.data && ((S.data.markierungen || []).length || RASTER.includes(Number(S.data.raster)) || (S.data.kategorien || []).some(c => c.hintergrund)));
 function toggleMarks(){ S.marks = !S.marks; layout(); setStatus(S.marks ? 'Markierungen an' : 'Markierungen aus'); }
+/* Position einer Markierung. Vor Christus gibt es nur Spalten für Jahre mit Ereignissen: Grenzen dazwischen liegen anteilig zwischen den Nachbarn,
+   immer so, dass zeitlich enthaltene Ereignisse im Bereich liegen und die anderen nicht. art: 'a' Beginn, 'b' Ende, 'l' Linie */
+function markX(p, art){
+  if (!p.bc) return dayToX(p.day);
+  const Y = S.bcYears, sl = S.bcSlot, c = i => S.pad + (i + .5) * sl; if (!Y.length) return art === 'a' ? dayToX(S.t0) : null;
+  const i = Y.indexOf(p.ya); if (i >= 0) return c(i) + (art === 'a' ? -.12 : art === 'b' ? .12 : 0) * sl;
+  const k = Y.findIndex(y => y > p.ya);
+  if (k === 0){ const d = Y[0] - p.ya; return S.pad + sl * (.32 - .27 * d / (d + Math.max(10, 1 - Y[0]))); }      // vor dem ersten Ereignis
+  const j = k < 0 ? Y.length - 1 : k - 1, y2 = k < 0 ? 1 : Y[k], x2 = k < 0 ? S.pad + S.bcW : c(k);
+  return c(j) + (x2 - c(j)) * (.2 + .6 * (p.ya - Y[j]) / (y2 - Y[j]));
+}
 function markList(vis){
   if (!S.marks || !S.data) return [];
-  const out = [], X = (v, end) => { const p = parseDate(v, end); return p && !p.bc ? dayToX(p.day) : null; };
+  const out = [], X = (v, art) => { const p = parseDate(v, art === 'b'); return p ? markX(p, art) : null; };
   for (const m of S.data.markierungen || []){
     if (m.aktiv === false || (m.ansicht === 'achse' && S.view !== 'achse') || (m.ansicht === 'bahnen' && S.view !== 'bahnen')) continue;
     let x1, x2 = null;
@@ -1360,8 +1376,8 @@ function markList(vis){
       else if (i === undefined) continue;
       x1 = S.pad + S.st.cum[i] * S.ppd; if (j !== undefined && j >= i) x2 = S.pad + S.st.cum[j + 1] * S.ppd;
     } else {
-      x1 = X(m.von, false); if (x1 == null) continue;
-      if (m.art === 'bereich' && m.bis){ x2 = X(m.bis, true); if (x2 == null || x2 < x1) continue; }
+      const band = m.art === 'bereich' && m.bis; x1 = X(m.von, band ? 'a' : 'l'); if (x1 == null) continue;
+      if (band){ x2 = X(m.bis, 'b'); if (x2 == null || x2 < x1) continue; }
     }
     out.push({ x1, x2, text:m.text || '', color:/^#[0-9a-f]{6}$/i.test(m.farbe || '') ? m.farbe : null, kind:x2 != null ? 'band' : 'line' });
   }
@@ -1369,7 +1385,7 @@ function markList(vis){
     const c = S.cats[e.kat]; if (!c || !c.hintergrund) continue;
     let x1, x2 = null;
     if (S.st){ const i = e.a.ya, j = e.b ? e.b.ya : i; x1 = S.pad + S.st.cum[i] * S.ppd; x2 = S.pad + S.st.cum[j + 1] * S.ppd; }
-    else { if (isBc(e.pos) || (e.b && isBc(e.b.day))) continue; x1 = dayToX(e.pos); if (e.b) x2 = dayToX(e.b.day); }
+    else { x1 = e.a.bc ? markX(e.a, e.b ? 'a' : 'l') : dayToX(e.pos); if (e.b) x2 = markX(e.b, 'b'); }
     out.push({ x1, x2, text:e.titel, color:c.farbe, kind:x2 != null ? 'band' : 'line', fromCat:true });
   }
   const ras = Number(S.data.raster);
@@ -2064,7 +2080,7 @@ function openSettings(){
   if (!S.data || !S.src.canWrite){ return; }
   SET.pal = -1; SET.multi = false; SET.multiText = ''; SET.bg = BGCOL[S.data.hintergrund] ? S.data.hintergrund : 'warm'; SET.titel = S.data.titel || ''; SET.size = ['klein', 'gross'].includes(S.data.kartengroesse) ? S.data.kartengroesse : 'normal'; SET.cats = S.data.kategorien.map(c => ({ ...c }));
   { const b = S.data.infobox || {}; SET.ib = { aktiv: !!S.data.infobox && b.aktiv !== false, titel:String(b.titel || ''), text:String(b.text || ''), sek: b.sekunden === 0 ? 0 : (Number(b.sekunden) > 0 ? Math.min(120, Number(b.sekunden)) : 8) }; }
-  SET.mk = (S.data.markierungen || []).map(m => ({ ...m })); SET.raster = RASTER.includes(Number(S.data.raster)) ? Number(S.data.raster) : 0;
+  SET.mk = (S.data.markierungen || []).map(m => { const o = { ...m }; if (!S.st) for (const [k, b] of [['von', '_vb'], ['bis', '_bb']]) if (isBcDate(m[k])){ o[b] = true; o[k] = toSwissInput(m[k]); } return o; }); SET.raster = RASTER.includes(Number(S.data.raster)) ? Number(S.data.raster) : 0;
   SET.sts = S.st ? S.data.achse.stationen.map(t => ({ ...t })) : []; SET.abst = S.st && ABSTAND[S.data.achse.abstand] ? S.data.achse.abstand : 'normal';
   SET.bm = S.st && S.data.achse.breitenmodus === 'auto' ? 'auto' : 'gleich'; SET.am = S.st && [2, 4, 6, 8].includes(Number(S.data.achse.autoMax)) ? Number(S.data.achse.autoMax) : 4;
   renderSettings(); $('#settings').hidden = false;
@@ -2088,8 +2104,9 @@ function renderSettings(){
     ${SET.multi ? `<label>Neue Stationen (eine pro Zeile)</label><textarea id="s-stlines" placeholder="Lernphase 5&#10;Lernphase 6"></textarea><div style="margin-top:.4rem"><button class="btn primary" id="s-stlinesgo">Hinzufügen</button></div>` : ''}
     <div class="hintline">Breite «Standard»: folgt der Einstellung oben (gleichmässig oder wachsend mit der Zahl der Einträge). Eine feste Breite (1×–6×) gilt nur für diese Station. Die Art der Achse lässt sich nach dem Anlegen nicht mehr ändern.</div>` : ''}
     <label>Markierungen (Linien und Bereiche im Hintergrund)</label><div id="s-mk"></div>
+    <div class="hintline" id="s-mkh" hidden>Dieser Zeitstrahl hat noch keine Ereignisse vor Christus. Bereiche beginnen deshalb am Anfang der Achse. Linien und Bereiche, die ganz vor Christus liegen, erscheinen erst mit solchen Ereignissen.</div>
     <div style="margin-top:.6rem"><button class="btn" id="s-mkadd">+ Markierung</button></div>
-    <div class="hintline">Linie oder Bereich, z.B. «1800» und «1900» als Jahrhundertlinien oder «Zweiter Weltkrieg» von 1939 bis 1945. ${S.st ? 'Bei Stationen wird die Station gewählt. ' : 'Jahre oder genaue Daten; vor Christus ist noch nicht möglich. '}Das Auge blendet eine einzelne Markierung aus, ohne sie zu löschen; mit «Beide / Achse / Bahnen» erscheint sie nur in einer Ansicht. Die Taste M blendet alle Markierungen ein und aus (auch im PDF). Mit dem Schalter «Hintergrund» bei einer Kategorie werden deren Zeiträume automatisch im Hintergrund markiert.</div>
+    <div class="hintline">Linie oder Bereich, z.B. «1800» und «1900» als Jahrhundertlinien oder «Zweiter Weltkrieg» von 1939 bis 1945. ${S.st ? 'Bei Stationen wird die Station gewählt. ' : 'Jahre oder genaue Daten; für Jahre vor Christus das Häkchen «v. Chr.» setzen. '}Das Auge blendet eine einzelne Markierung aus, ohne sie zu löschen; mit «Beide / Achse / Bahnen» erscheint sie nur in einer Ansicht. Die Taste M blendet alle Markierungen ein und aus (auch im PDF). Mit dem Schalter «Hintergrund» bei einer Kategorie werden deren Zeiträume automatisch im Hintergrund markiert.</div>
     ${S.st ? '' : `<label>Jahrhundertlinien (Raster)</label><div class="seg" id="s-ras" style="width:max-content"><button type="button" data-r="0">Aus</button><button type="button" data-r="100">100 Jahre</button><button type="button" data-r="50">50 Jahre</button><button type="button" data-r="10">10 Jahre</button></div>`}
     <label>Kategorien (höchstens ${MAXCATS}; die Reihenfolge bestimmt die Bahnen)</label><div id="s-cats"></div>
     <div style="margin-top:.6rem"><button class="btn" id="s-add">+ Kategorie</button></div>
@@ -2146,6 +2163,7 @@ function renderSettings(){
   }
   document.querySelectorAll('#s-ras button').forEach(b => { b.classList.toggle('on', Number(b.dataset.r) === SET.raster); b.onclick = () => { SET.raster = Number(b.dataset.r); renderSettings(); }; });
   { const mb = $('#s-mk'), stl = S.st ? SET.sts : [];
+    const mkHint = () => { $('#s-mkh').hidden = !(!S.st && !S.bcYears.length && SET.mk.some(m => m._vb || (m.art === 'bereich' && m._bb))); };
     SET.mk.forEach((m, i) => {
       const r = el('div', 'catrow'), mkSel = (opts, val, w, cb) => { const x = el('select'); x.style.cssText = `width:${w};flex:none`; opts.forEach(([v, n]) => { const o = el('option'); o.value = v; o.textContent = n; x.append(o); }); x.value = val; x.onchange = () => cb(x.value); return x; };
       const art = mkSel([['linie', 'Linie'], ['bereich', 'Bereich']], m.art === 'bereich' ? 'bereich' : 'linie', '6.2rem', v => { m.art = v; renderSettings(); });
@@ -2153,8 +2171,13 @@ function renderSettings(){
       let von, bis;
       if (S.st){ const o = stl.map(t => [t.id, t.label]); von = mkSel(o, m.von || (stl[0] && stl[0].id) || '', '8rem', v => m.von = v); if (!m.von && stl[0]) m.von = stl[0].id;
         bis = mkSel(o, m.bis || m.von || '', '8rem', v => m.bis = v); }
-      else { const mk = (ph, val, set) => { const x = el('input'); x.type = 'text'; x.placeholder = ph; x.value = val ? toSwissInput(val) : ''; x.style.cssText = 'width:7rem;flex:none'; x.oninput = () => set(x.value); x.setAttribute('enterkeyhint', 'done'); return x; };
-        von = mk(m.art === 'bereich' ? 'von (z.B. 1939)' : 'Jahr (z.B. 1800)', m.von, v => m.von = v); bis = mk('bis (z.B. 1945)', m.bis, v => m.bis = v); }
+      else {
+        const mk = (ph, k, f) => {                                  // Datum mit Häkchen «v. Chr.» darunter
+          const w = el('div', 'mkd'), x = el('input'), l = el('label'), c = el('input'); x.type = 'text'; x.placeholder = ph; x.value = m[k] ? toSwissInput(m[k]) : ''; x.setAttribute('enterkeyhint', 'done');
+          c.type = 'checkbox'; c.checked = !!m[f]; const t = el('span'); t.textContent = 'v. Chr.'; l.append(c, t);
+          x.oninput = () => { m[k] = x.value; if (/v\.?\s*chr/i.test(x.value)) c.checked = m[f] = true; mkHint(); }; c.onchange = () => { m[f] = c.checked; if (!c.checked){ m[k] = String(m[k] || '').replace(/\s*v\.?\s*chr\.?\s*$/i, ''); x.value = m[k]; } mkHint(); };
+          w.append(x, l); return w; };
+        von = mk(m.art === 'bereich' ? 'von (z.B. 1939)' : 'Jahr (z.B. 1800)', 'von', '_vb'); bis = mk('bis (z.B. 1945)', 'bis', '_bb'); }
       if (m.art !== 'bereich') bis.style.display = 'none';
       const col = mkSel(MKCOL, MKCOL.some(c => c[0] === (m.farbe || '')) ? (m.farbe || '') : '', '6rem', v => m.farbe = v || undefined);
       const rm = el('button', 'mini'); rm.textContent = '✕'; rm.title = 'Entfernen'; rm.onclick = () => { SET.mk.splice(i, 1); renderSettings(); };
@@ -2165,7 +2188,8 @@ function renderSettings(){
       if (m.aktiv === false) r.style.opacity = '.55';
       r.append(eye, art, txt, von, bis, col, ans, rm); mb.append(r);
     });
-    $('#s-mkadd').onclick = () => { SET.mk.push({ id:'', art:'linie', von:S.st && SET.sts[0] ? SET.sts[0].id : '', text:'' }); renderSettings(); const ins = document.querySelectorAll('#s-mk input'); if (ins.length) ins[ins.length - 2].focus(); }; }
+    mkHint();
+    $('#s-mkadd').onclick = () => { SET.mk.push({ id:'', art:'linie', von:S.st && SET.sts[0] ? SET.sts[0].id : '', text:'' }); renderSettings(); const ins = document.querySelectorAll('#s-mk input[type=text]'); if (ins.length > 1) ins[ins.length - 2].focus(); }; }
   const box = $('#s-cats');
   SET.cats.forEach((c, i) => {
     const blk = el('div'), r = el('div', 'catrow'); const sws = el('div', 'sws');
@@ -2209,11 +2233,10 @@ function renderSettings(){
         if (ix(von) < 0) { e1(m); $('#s-err').textContent += 'Station fehlt.'; return; }
         if (bereich && (ix(bis) < 0 || ix(bis) < ix(von))) { e1(m); $('#s-err').textContent += '«bis» muss gleich oder nach «von» liegen.'; return; }
       } else {
-        const pv = normDateInput(String(von || '')); if (!pv) { e1(m); $('#s-err').textContent += 'Beginn fehlt oder Format nicht erkannt (z.B. 1939).'; return; }
-        if (parseDate(pv).bc) { e1(m); $('#s-err').textContent += 'Vor Christus ist noch nicht möglich.'; return; }
+        const pv = normDateInput(String(von || ''), !!m._vb); if (!pv) { e1(m); $('#s-err').textContent += 'Beginn fehlt oder Format nicht erkannt (z.B. 1939).'; return; }
         von = pv;
-        if (bereich){ const pb = normDateInput(String(bis || '')); if (!pb) { e1(m); $('#s-err').textContent += 'Ende fehlt oder Format nicht erkannt (z.B. 1945).'; return; }
-          if (parseDate(pb).bc || parseDate(pb, true).day < parseDate(pv).day) { e1(m); $('#s-err').textContent += 'Ende liegt vor dem Beginn.'; return; } bis = pb; }
+        if (bereich){ const pb = normDateInput(String(bis || ''), !!m._bb); if (!pb) { e1(m); $('#s-err').textContent += 'Ende fehlt oder Format nicht erkannt (z.B. 1945).'; return; }
+          if (parseDate(pb, true).day < parseDate(pv).day) { e1(m); $('#s-err').textContent += 'Ende liegt vor dem Beginn.'; return; } bis = pb; }
       }
       mks.push({ id: m.id || 'm' + (mks.length + 1) + '-' + Date.now().toString(36).slice(-3), art: bereich ? 'bereich' : 'linie', von, ...(bereich ? { bis } : {}), ...(String(m.text || '').trim() ? { text:String(m.text).trim() } : {}), ...(m.farbe ? { farbe:m.farbe } : {}), ...(m.aktiv === false ? { aktiv:false } : {}), ...(m.ansicht === 'achse' || m.ansicht === 'bahnen' ? { ansicht:m.ansicht } : {}) });
     }

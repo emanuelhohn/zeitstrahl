@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Zeitstrahl · Version 2.8.3 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
+<!-- Zeitstrahl · Version 2.8.5 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="author" content="eho">
-<meta name="version" content="2.8.3">
+<meta name="version" content="2.8.5">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitstrahl</title>
 <style>
@@ -142,7 +142,7 @@ button{touch-action:manipulation}
 #verwarn button{border:0;background:none;font-size:1.1rem;cursor:pointer;color:var(--mute)}
 
 /* Zeitstrahl */
-#viewport{flex:1;overflow:auto;position:relative}
+#viewport{flex:1;overflow:auto;position:relative;overscroll-behavior-x:contain}
 #stage{position:relative}
 .bar{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--axis)}
 .bar.fl{-webkit-mask-image:linear-gradient(to right,transparent,#000 5rem);mask-image:linear-gradient(to right,transparent,#000 5rem)}
@@ -483,8 +483,7 @@ body.web #admin{opacity:1}
           <div class="wd" id="wdNew"></div></div></div></div>
 
       <div class="wgrp"><h2>Weitermachen</h2>
-        <div class="resume"><button class="btn" id="btnLast" hidden>Zuletzt: <span></span> – fortsetzen</button>
-          <button class="btn" id="btnDraft" hidden>Entwurf fortsetzen: <span></span></button><button class="mini" id="btnDraftX" hidden title="Entwurf verwerfen">✕</button></div>
+        <div class="resume" id="drafts"></div>
         <div class="wopts">
           <div class="wopt"><button class="btn" id="btnZip">Zip-Datei öffnen …</button>
             <div class="wd">Zeitstrahl aus einer Zip-Datei öffnen, z.B. eine von der Lehrperson verteilte Vorlage. In allen Browsern verfügbar, auch auf dem iPad. Änderungen bleiben im Speicher, bis über <b>«Sichern»</b> eine neue Zip-Datei erstellt wird.</div></div>
@@ -527,7 +526,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.8.3', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
+const VERSION = '2.8.5', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -557,6 +556,12 @@ async function inMemory(f, type){
   const buf = await f.arrayBuffer(), t = type || f.type || '';
   return typeof f.name === 'string' ? new File([buf], f.name, { type:t, lastModified:f.lastModified || Date.now() }) : new Blob([buf], { type:t });
 }
+/* Wartet höchstens ms Millisekunden: Eine Datei, die nie antwortet, darf nichts blockieren */
+const within = (p, ms, was) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error(was + ' antwortet nicht')), ms); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+/* Kurz Luft holen für die Bedienung. Nicht mit setTimeout: Das bremst der Browser in Hintergrund-Tabs stark. */
+const breathe = () => new Promise(r => { if (typeof MessageChannel === 'undefined') return setTimeout(r); const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+/* Höchstens n Aufgaben gleichzeitig, der Rest wartet */
+const limiter = n => { let on = 0; const q = []; const next = () => { while (on < n && q.length){ on++; const [f, a, b] = q.shift(); f().then(a, b).finally(() => { on--; next(); }); } }; return f => new Promise((a, b) => { q.push([f, a, b]); next(); }); };
 const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const hint = () => '← → blättern · Enter Details · Strg + Scrollen oder + / − zoomen · 0 Überblick · B Achse/Bahnen' +
   ((S.data && S.data.stories || []).length ? ' · S Story' : '') + (hasMarks() ? ' · M Markierungen' : '') + ' · / Suche · T hell/dunkel · F Vollbild';
@@ -580,7 +585,7 @@ const DEFAULT_CATS = () => [
   { id:'klima', name:'Klima & Umwelt', farbe:PALETTE[5] } ];
 const S = { src:null, data:null, events:[], vis:[], cats:{}, byId:{}, hidden:new Set(), stHidden:new Set(), ppd:1, t0:0, tmax:0, pad:0,
             minPpd:.01, maxPpd:90, sel:null, det:null, geo:null, ticksEl:null, gridEl:null, lanes:[],
-            view:'achse', editing:false, bakDone:false, story:null, bcW:0, bcSlot:1, bcYears:[], st:null, marks:true, markList:[], contentRight:0, dirty:false, zipReady:null, zipVer:0, rev:0, savedAt:null, printW:0 };
+            view:'achse', editing:false, story:null, bcW:0, bcSlot:1, bcYears:[], st:null, marks:true, markList:[], contentRight:0, dirty:false, zipReady:null, zipVer:0, rev:0, savedAt:null, printW:0 };
 function reindex(){ S.byId = {}; S.events.forEach(e => S.byId[e.id] = e); }
 const vpW = () => S.printW || $('#viewport').clientWidth || innerWidth || 1024;
 const slug = s => String(s || '').toLowerCase().replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue')
@@ -671,15 +676,10 @@ const notFound = m => { const e = new Error(m); e.name = 'NotFoundError'; return
 /* Was beim Export nicht mitkommt: automatisch erzeugte Vorschaubilder, Sicherungskopien, Systemdateien */
 const skipExport = p => /(^|\/)_vorschau(\/|$)/.test(p) || /\.bak$/.test(p) || /(^|\/)\.DS_Store$/.test(p) || /\.crswap$/.test(p);
 class DirSource {
-  constructor(h){ this.h = h; this.name = h.name; this.canWrite = true; }
-  async dir(parts, create){ let d = this.h; for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; }
-  async file(path){ const parts = path.split('/'); const n = parts.pop(); return (await (await this.dir(parts, false)).getFileHandle(n)).getFile(); }
+  constructor(h){ this.h = h; this.name = h.name; this.canWrite = false; }
+  async dir(parts){ let d = this.h; for (const p of parts) d = await d.getDirectoryHandle(p); return d; }
+  async file(path){ const parts = path.split('/'); const n = parts.pop(); return (await (await this.dir(parts)).getFileHandle(n)).getFile(); }
   async text(path){ return (await this.file(path)).text(); }
-  async write(path, data){
-    const parts = path.split('/'); const n = parts.pop();
-    const fh = await (await this.dir(parts, true)).getFileHandle(n, { create:true });
-    const w = await fh.createWritable(); await w.write(data); await w.close();
-  }
   async list(){
     const out = [];
     const walk = async (dir, prefix) => {
@@ -710,14 +710,17 @@ class MemFile {
   async arrayBuffer(){ return this.u8.slice().buffer; }
   async text(){ return new TextDecoder().decode(this.u8); }
 }
+/* Bytes einer Datei, gleich welcher Art */
+const bytesOf = async f => f instanceof MemFile ? f.u8 : new Uint8Array(await f.arrayBuffer());
 class ZipSource {
   constructor(name, files){ this.name = name; this.files = files; this.canWrite = true; this.fileMode = true; }
   raw(path){ const f = this.files.get(path); if (!f) throw notFound(path); return f; }
   async file(path){ const f = this.raw(path); return f instanceof MemFile ? f.blob() : f; }
   async text(path){ return this.raw(path).text(); }
-  async keep(path){ const f = this.files.get(path); if (!(f instanceof Blob)) return; const m = new MemFile(new Uint8Array(await f.arrayBuffer()), f.type); if (this.files.get(path) === f) this.files.set(path, m); }
+  async keep(path){ const f = this.files.get(path); if (!(f instanceof Blob)) return; const m = new MemFile(new Uint8Array(await within(f.arrayBuffer(), 15000, path)), f.type); if (this.files.get(path) === f) this.files.set(path, m); }
   async keepAll(){ for (const p of [...this.files.keys()]){ try { await this.keep(p); } catch (e){ log('Datei nicht lesbar', p + '  ' + errInfo(e)); } } }
-  async write(path, data){ this.files.set(path, data instanceof Blob ? data : new Blob([data])); await this.keep(path); }
+  /* Texte und Bytes gehen direkt in den Speicher, ohne Umweg über einen Blob: Das kann nicht fehlschlagen */
+  async write(path, data){ this.files.set(path, data instanceof MemFile ? data : typeof data === 'string' ? new MemFile(new TextEncoder().encode(data), mimeOf(path)) : new MemFile(await bytesOf(data), data.type || mimeOf(path))); }
   async list(){ return [...this.files.keys()].filter(p => !skipExport(p)); }
 }
 /* Nur-Ansicht-Modus (Export für GitHub Pages): liest den Zeitstrahl per Web-Abruf aus dem Ordner daten/ neben der Seite */
@@ -743,45 +746,55 @@ class DemoSource {
     throw notFound(path);
   }
   async text(path){ return (await this.file(path)).text(); }
-  async write(path, data){ this.mem.set(path, data instanceof Blob ? data : new Blob([data])); }
+  async write(path, data){ this.mem.set(path, data instanceof MemFile ? data.blob() : data instanceof Blob ? data : new Blob([data])); }
   imgs(){
     if (!this.noteImgs){ this.noteImgs = [];                       // Bilder, die in den Notizen des Beispiels vorkommen
-      for (const [p, t] of Object.entries(this.d.notes)) for (const m of String(t).matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) if (!/^https?:/i.test(m[1])) this.noteImgs.push(normPath(dirname(p), m[1])); }
+      for (const [p, t] of Object.entries(this.d.notes)) this.noteImgs.push(...noteImages(t, dirname(p))); }
     return [...new Set(this.d.data.events.map(e => e.bild).filter(Boolean).concat(this.noteImgs))];
   }
   async list(){ return [...new Set(['zeitstrahl.json', ...Object.keys(this.d.notes), ...this.imgs(), ...this.mem.keys()])].filter(p => !skipExport(p)); }
 }
 
-/* ========== Gemerkter Ordner (IndexedDB) ========== */
+/* ========== Browser-Speicher (IndexedDB), für Entwürfe ========== */
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('zeitstrahl-app', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function idbGet(k){ try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return null; } }
-async function idbSet(k, v){ try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); }); return true; } catch (e){ if (v !== null) log('Browser-Speicher', errInfo(e)); return false; } }
+
+async function idbKeys(){ try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return []; } }
+/* Mehrere Werte in einem Schritt (alles oder nichts); undefined = löschen. Wirft bei Fehlern, z.B. bei vollem Speicher. */
+async function idbPut(pairs){
+  const db = await idb();
+  await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'), st = t.objectStore('kv'); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error || new Error('Browser-Speicher')); for (const [k, v] of pairs) v === undefined ? st.delete(k) : st.put(v, k); });
+}
 
 /* ========== Bilder ========== */
 const assetCache = new Map(), thumbCache = new Map(), iconCache = new Map(), iconDone = new Map();
-function assetUrl(path){
-  if (!assetCache.has(path)) assetCache.set(path, S.src.file(path).then(f => URL.createObjectURL(f)));
-  return assetCache.get(path);
+/* Merkt sich das Ergebnis pro Schlüssel; Fehlschläge nicht, damit ein später ergänztes Bild erscheint */
+function cached(cache, key, make){
+  if (!cache.has(key)){ const p = make(); cache.set(key, p); p.catch(() => { if (cache.get(key) === p) cache.delete(key); }); }
+  return cache.get(key);
 }
-/* Vorschau: gespeichert unter bilder/_vorschau/, wird bei Bedarf automatisch erzeugt */
+function freeImages(){                                              // Bilder des vorherigen Zeitstrahls freigeben
+  for (const c of [assetCache, thumbCache, iconCache]){ for (const p of c.values()) p.then(u => URL.revokeObjectURL(u), () => {}); c.clear(); }
+  iconDone.clear();
+}
+const assetUrl = path => { const src = S.src; return cached(assetCache, path, async () => URL.createObjectURL(await src.file(path))); };
+/* Vorschau: wird im Arbeitsspeicher erzeugt, höchstens 4 gleichzeitig (viele grosse Bilder auf einmal überfordern das iPad). Webseiten-Export und Beispiele bringen sie mit. */
+const thumbQueue = limiter(4);
 async function makeThumb(f){
   const bmp = await createImageBitmap(f, { resizeWidth:400, resizeQuality:'medium' });
   const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+  if (bmp.close) bmp.close();
+  return new Promise((r, x) => c.toBlob(b => b ? r(b) : x(new Error('keine Vorschau')), 'image/jpeg', .85));
 }
 function getThumb(path){
-  if (!thumbCache.has(path)) thumbCache.set(path, (async () => {
-    const tp = thumbPath(path);
-    try { return URL.createObjectURL(await S.src.file(tp)); } catch {}
-    const f = await S.src.file(path);
-    try {
-      const blob = await makeThumb(f);
-      if (S.src.canWrite) S.src.write(tp, blob).catch(() => {});
-      return URL.createObjectURL(blob);
-    } catch { return URL.createObjectURL(f); }
-  })());
-  return thumbCache.get(path);
+  const src = S.src;
+  return cached(thumbCache, path, () => thumbQueue(async () => {
+    if (S.src !== src) throw new Error('nicht mehr offen');
+    if (!src.fileMode){ try { return URL.createObjectURL(await src.file(thumbPath(path))); } catch {} }
+    const f = await src.file(path);
+    try { return URL.createObjectURL(await within(makeThumb(f), 20000, 'Vorschau')); } catch { return URL.createObjectURL(f); }
+  }));
 }
 /* Bildausschnitt: Fokus x/y in Prozent, Zoom z (1 = grösstmögliches Quadrat). Ohne Angabe: mittig, bei Hochformat oben betont. */
 const cropOf = (w, h, a) => {
@@ -794,15 +807,14 @@ const iconKey = e => e.bild + (cropArg(e) ? `|${cropArg(e).x},${cropArg(e).y},${
 /* Porträt-Icon für Balken: quadratischer Ausschnitt (bei Hochformat mit Betonung oben, damit das Gesicht im Kreis liegt), 96 px,
    gezeichnet aus der kleinen Vorschau — das Original wird nie geladen. Nur im Arbeitsspeicher, keine zusätzliche Datei. */
 function getIcon(path, crop, key = path){
-  if (!iconCache.has(key)) iconCache.set(key, (async () => {
+  return cached(iconCache, key, async () => {
     const img = new Image(); img.src = await getThumb(path); await img.decode();
     const n = 96, c = document.createElement('canvas'); c.width = c.height = n;
     const r = cropOf(img.naturalWidth, img.naturalHeight, crop);
     c.getContext('2d').drawImage(img, r.sx, r.sy, r.side, r.side, 0, 0, n, n);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); if (!blob) throw new Error('kein Icon');
     const u = URL.createObjectURL(blob); iconDone.set(key, u); return u;
-  })());
-  return iconCache.get(key);
+  });
 }
 const INI_SKIP = new Set(['der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'von', 'van', 'zu', 'und', 'de', 'the']);
 function initials(t){
@@ -819,16 +831,22 @@ function ensureThumb(e){
 }
 
 /* ========== Markdown (bewusst klein) ========== */
+/* Bilder und Links in einem Durchgang: Was einmal HTML ist, wird nicht nochmals durchsucht (sonst liesse sich über verschachtelte Klammern Code einschleusen).
+   In der Adresse ist eine Klammerebene erlaubt, z.B. https://de.wikipedia.org/wiki/Merkur_(Planet) */
+const MD_URL = '((?:[^()\\s\u0001\u0002]|\\([^()\\s\u0001\u0002]*\\))+)';
+const noteImages = (text, base) => [...String(text).matchAll(new RegExp('!\\[[^\\]]*\\]\\(' + MD_URL + '\\)', 'g'))].filter(m => !/^https?:/i.test(m[1])).map(m => normPath(base, m[1]));
 function inline(s, base){
-  s = esc(s);
-  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  const tok = [], T = h => `\u0001${tok.push(h) - 1}\u0002`;          // fertiges HTML wird beiseite gelegt und am Schluss eingesetzt
+  s = esc(String(s).replace(/[\u0001\u0002]/g, ''));
+  s = s.replace(/`([^`]+)`/g, (m, c) => T(`<code>${c}</code>`));
+  s = s.replace(new RegExp('(!?)\\[([^\\]]*)\\]\\(' + MD_URL + '\\)', 'g'), (m, bild, txt, url) => {
+    if (bild){ const alt = txt.replace(/[\u0001\u0002]/g, ''); return T(/^https?:/i.test(url) ? `<img alt="${alt}" src="${url}">` : `<img alt="${alt}" data-p="${esc(normPath(base, url.replace(/&amp;/g, '&')))}">`); }
+    return txt && /^(https?:|mailto:)/i.test(url) ? T(`<a href="${url}" target="_blank" rel="noopener">`) + txt + T('</a>') : m;
+  });
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/\*([^*\s][^*]*)\*/g, '<em>$1</em>');
   s = s.replace(/(^|[\s(])_([^_]+)_(?=[\s.,;:!?)]|$)/g, '$1<em>$2</em>');
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) =>
-    /^https?:/i.test(url) ? `<img alt="${alt}" src="${url}">` : `<img alt="${alt}" data-p="${esc(normPath(base, url.replace(/&amp;/g, '&')))}">`);
-  s = s.replace(/\[([^\]]+)\]\(((?:https?:|mailto:)[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  return s;
+  return s.replace(/\u0001(\d+)\u0002/g, (m, i) => tok[i]);
 }
 function renderMd(src, base){
   const L = src.replace(/\r/g, '').split('\n'); const out = []; let i = 0;
@@ -856,7 +874,7 @@ function renderMd(src, base){
 function resolveMdImages(box){
   box.querySelectorAll('img[data-p]').forEach(img => {
     const p = img.dataset.p;
-    const u = (ED.open && ED.pending.has(p)) ? Promise.resolve(URL.createObjectURL(ED.pending.get(p))) : assetUrl(p);
+    const u = (ED.open && ED.pending.has(p)) ? Promise.resolve(URL.createObjectURL(ED.pending.get(p).blob())) : assetUrl(p);
     u.then(x => img.src = x).catch(() => img.replaceWith(document.createTextNode(`[Bild fehlt: ${p}]`)));
   });
 }
@@ -939,7 +957,7 @@ function prepare(data){
   return { cats, evs, bad, bcYears };
 }
 function uniqueId(base){
-  base = base || 'ereignis'; const ids = new Set((S.data.events || []).map(e => e.id)); let id = base, n = 2;
+  base = base || 'ereignis'; const ids = new Set((S.data.events || []).map(e => String(e.id))); let id = base, n = 2;
   while (ids.has(id)) id = `${base}-${n++}`; return id;
 }
 /* Kategorien-Vorlagen fürs Setup (Name, Farbe, optional Darstellung); eine Vorlage wird an die Liste angehängt */
@@ -986,10 +1004,7 @@ async function loadFrom(src){
       else fail('Der Zeitstrahl konnte nicht geöffnet werden.', new Error('In dieser Zip-Datei fehlt die Datei zeitstrahl.json. Bitte die Zip-Datei öffnen, die mit «Sichern» entstanden ist.'));
       return;
     }
-    if (src.canWrite){
-      data = await openSetup(src.name, `In «${src.name}» gibt es noch nichts. Neu anlegen:`); if (!data) return;
-      await src.write('zeitstrahl.json', JSON.stringify(data, null, 2));
-    } else { alert(`In «${src.name}» wurde keine Datei zeitstrahl.json gefunden.`); return; }
+    fail('Der Zeitstrahl konnte nicht geöffnet werden.', err); return;
   }
   if (src.keepAll) await src.keepAll();
   const tr = src.fileMode || src.demo ? await readTrail(src) : null;
@@ -1014,10 +1029,13 @@ function recomputeSpan(){
   updateMetrics();
 }
 function setData(src, data){
-  assetCache.clear(); thumbCache.clear(); iconCache.clear(); iconDone.clear();
-  hideInfobox(); S.src = src; S.data = data; S.trail = null; S.hidden.clear(); S.stHidden = new Set(); $('#stPop').hidden = true; S.marks = true; S.sel = null; S.det = null; S.bakDone = false; S.story = null; S.search = null; S.noteCache = null; $('#searchbar').hidden = true; $('#q').value = '';
+  freeImages();
+  hideInfobox(); S.src = src; S.data = data; S.trail = null; S.hidden.clear(); S.stHidden = new Set(); $('#stPop').hidden = true; S.marks = true; S.sel = null; S.det = null; S.story = null; S.search = null; S.noteCache = null; $('#searchbar').hidden = true; $('#q').value = '';
   data.kategorien = data.kategorien || []; data.events = data.events || []; data.stories = data.stories || [];
-  data.events.forEach(e => { if (!e.id) e.id = uniqueId(slug(e.titel)); });
+  { const ids = new Set(); data.events.forEach(e => {                 // fehlende und doppelte ids: eine neue vergeben (sonst bearbeitet oder löscht man das falsche Ereignis)
+      if (!e.id || ids.has(String(e.id))){ if (e.id) log('Doppelte id', String(e.id)); e.id = uniqueId(e.id ? String(e.id) : slug(e.titel)); }
+      ids.add(String(e.id)); }); }
+  data.stories.forEach(s => { s.events = s.events || []; });
   try { S.view = localStorage.getItem('zeitstrahl-view:' + src.name) === 'bahnen' ? 'bahnen' : 'achse'; } catch { S.view = 'achse'; }
   if (src.demo && src.d.view) S.view = src.d.view;                 // Beispiele können ihre Startansicht vorgeben (z.B. Lernphasen in Bahnen)
   const p = prepare(data); S.cats = p.cats; S.events = p.evs; S.bcYears = p.bcYears; S.st = p.st || null; reindex();
@@ -1025,7 +1043,7 @@ function setData(src, data){
   $('#ttl').textContent = data.titel || src.name; document.title = winTitle(data.titel || src.name);
   document.body.classList.remove('start'); $('#welcome').hidden = true; $('#viewtools').hidden = false; $('#admin').hidden = false;
   { const fm = !!src.fileMode;                                   // Datei-Modus: Sichern-Knopf und Status sichtbar
-    S.dirty = false; S.zipReady = null; S.savedAt = null; S.unsaved = null; S.draftKey = ''; S.zipVer++; S.rev++; closeBar();
+    S.dirty = false; S.zipReady = null; S.savedAt = null; S.unsaved = null; S.draft = newDraft(); S.aborts = 0; S.touched = false; S.zipVer++; S.rev++; closeBar();
     document.body.classList.toggle('filemode', fm);
     $('#fileStatus').hidden = !fm; $('#btnSave').hidden = !(fm || src.demo);          // Beispiele: «Sichern» speichert eine eigene Kopie
     updateFileStatus(); }
@@ -1108,10 +1126,10 @@ function explain(e){
   if (/NotAllowed|Security/.test(n)) return 'Der Browser hat den Zugriff nicht erlaubt.';
   return m;
 }
-function fail(text, e, { retry = null, hint = '' } = {}){
+function fail(text, e, { retry = null, hint = '', more = [] } = {}){
   log('FEHLER: ' + text, errInfo(e)); saveLog(); setStatus('');
   showBar({ text, sub: explain(e) + (hint ? ' ' + hint : ''), tech: explain(e) === String(e && e.message) ? '' : `${e && e.name || 'Fehler'}: ${e && e.message || e}`, err:true, x:true,
-    buttons: [...(retry ? [['Nochmals versuchen', retry, { primary:true }]] : []), ['Protokoll herunterladen', downloadLog, { keep:true }]] });
+    buttons: [...(retry ? [['Nochmals versuchen', retry, { primary:true }]] : []), ...more, ['Protokoll herunterladen', downloadLog, { keep:true }]] });
 }
 /* Dateien, die nicht lesbar sind und deshalb fehlen */
 function noticeMissing(text, list){
@@ -1148,24 +1166,30 @@ function setStatus(msg, err = false, keep = false){
   const s = $('#status'); s.textContent = msg; s.className = err ? 'err' : ''; clearTimeout(statusTimer);
   if (msg && !keep && !err) statusTimer = setTimeout(() => { if (S.src && S.src.demo && S.editing) setStatus('Beispiel: Änderungen werden nicht gespeichert', false, true); else s.textContent = ''; }, 2500);
 }
+/* Übernimmt den Stand aus dem Fenster (S.data). «Ungesichert» gilt sofort, noch bevor etwas schiefgehen kann; die Zip wird ohnehin direkt aus S.data erzeugt. */
 function saveData(){
+  const src = S.src, data = S.data; if (!src || !data) return saveChain;
+  S.touched = true;                                                // auch bei Beispielen: Es wurde etwas geändert
+  if (!data.appVersion || cmpVer(data.appVersion, VERSION) < 0) data.appVersion = VERSION;   // höchste Version behalten
+  if (src.fileMode){ S.rev++; S.dirty = true; S.zipReady = null; countUnsaved(); }
   saveChain = saveChain.then(async () => {
     try {
-      let old = null; try { old = await S.src.text('zeitstrahl.json'); } catch {}
-      if (old !== null){
-        if (!S.bakDone){ await S.src.write('zeitstrahl.json.sitzung.bak', old); S.bakDone = true; }
-        await S.src.write('zeitstrahl.json.bak', old);
-      }
-      if (!S.data.appVersion || cmpVer(S.data.appVersion, VERSION) < 0) S.data.appVersion = VERSION;   // höchste Version behalten
-      await S.src.write('zeitstrahl.json', JSON.stringify(S.data, null, 2));
+      await src.write('zeitstrahl.json', JSON.stringify(data, null, 2));
+      if (S.src !== src || S.data !== data) return;
       trailDiff('n', 'g', 'd'); writeTrail();
-      if (S.src.fileMode){ S.rev++; S.dirty = true; countUnsaved(); closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); remind(); }
-      else setStatus(S.src.demo ? 'Beispiel: nur im Speicher' : '✓ Gespeichert');
+      if (src.fileMode){ closeBar(); updateFileStatus(); scheduleZip(); scheduleDraft(); setStatus(''); remind(); }
+      else setStatus(src.demo ? 'Beispiel: nur im Speicher' : '✓ Gespeichert');
     } catch (err){
       fail('Die Änderung konnte nicht übernommen werden.', err, { retry:saveData, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' });
     }
   });
   return saveChain;
+}
+/* Nach einer Änderung an S.data: zuerst speichern, dann neu zeichnen. Ein Fehler beim Zeichnen darf das Speichern nicht verhindern. */
+function commit(draw = refresh){
+  const p = saveData();
+  try { draw(); } catch (e){ p.then(() => fail('Die Ansicht konnte nicht neu gezeichnet werden. Die Änderung ist gespeichert.', e)); }
+  return p;
 }
 
 /* ========== Verlauf (ab 2.8.1) ==========
@@ -1186,7 +1210,7 @@ function unpackTrail(text){                                        // unlesbar o
   } catch { return { ...newTrail(), bad:true }; }
 }
 async function readTrail(src){ try { return unpackTrail(await src.text(TRAIL)); } catch { return null; } }      // null = Datei fehlt
-function writeTrail(){ try { if (S.trail && S.src && S.src.canWrite) S.src.write(TRAIL, new Blob([packTrail(S.trail)])).catch(e => log('Verlauf', errInfo(e))); } catch (e){ log('Verlauf', errInfo(e)); } }
+function writeTrail(){ try { if (S.trail && S.src && S.src.canWrite) S.src.write(TRAIL, packTrail(S.trail)).catch(e => log('Verlauf', errInfo(e))); } catch (e){ log('Verlauf', errInfo(e)); } }
 /* Vergleicht die Einträge mit dem letzten Stand und notiert die Unterschiede unter den angegebenen Arten */
 function trailDiff(neu, mod, weg){
   try {
@@ -1286,13 +1310,13 @@ const nc = col => col === NOCAT ? ' nocat' : '';
 /* Standardbild: Kachel mit Jahreszahl (a = Datumsobjekt oder null) */
 function tileHtml(a, col){
   const ty = a ? (a.bc ? yr(a.y) : String(a.y)) : '—', L = ty.length, cls = a && a.bc ? (L >= 8 ? ' xxs' : L >= 5 ? ' xs' : L === 4 ? ' s' : '') : '';
-  return `<div class="tile${nc(col)}" style="--c:${col}"><span class="ty${cls}">${esc(ty)}</span>${a && a.bc ? '<span class="tz">v. Chr.</span>' : ''}</div>`;
+  return `<div class="tile${nc(col)}" style="--c:${esc(col)}"><span class="ty${cls}">${esc(ty)}</span>${a && a.bc ? '<span class="tz">v. Chr.</span>' : ''}</div>`;
 }
 function makeCard(e, col, left, top, dim, CW, CH, wide){
   const c = el('div', 'card' + nc(col) + (wide ? ' wide' : '') + (S.sel === e ? ' sel' : '') + (dim ? ' dim' : '')); c.style.setProperty('--c', col);
   c.style.left = left + 'px'; c.style.top = top + 'px'; c.style.width = CW + 'px'; c.style.height = CH + 'px';
   const real = hasImg(e) && !e.thumbFail;
-  c.innerHTML = (real ? '<img alt="" draggable="false">' : e.bild === 'keins' ? '' : wide ? `<div class="tile hatch" style="--c:${col}"></div>` : tileHtml(e.a, col)) +
+  c.innerHTML = (real ? '<img alt="" draggable="false">' : e.bild === 'keins' ? '' : wide ? `<div class="tile hatch" style="--c:${esc(col)}"></div>` : tileHtml(e.a, col)) +
     `<div class="tx"><div class="d">${e.a.st && !e.b ? '' : fmtEventHtml(e)}</div><div class="t">${esc(e.titel)}</div></div>`;
   c.onclick = () => { select(e, false); S.editing ? openEditor(e) : openDetail(e); };
   c.onmouseenter = ev => showTip(e, ev); c.onmousemove = moveTip; c.onmouseleave = hideTip;
@@ -1611,8 +1635,7 @@ function setZoom(n, ax){
   S.ppd = Math.min(S.maxPpd, Math.max(S.minPpd, n)); layout();
   vp.scrollLeft = dayToX(d) - ax; centerAxis(); syncZoomActive();
 }
-/* «Alles» = Überblick über OVERVIEW_YEARS Jahre rund um die aktuelle Position (am Anfang die ersten, am Ende die letzten).
-   Bei Zeitstrahlen, die kürzer sind: wirklich alles. */
+/* Lange Zeitstrahlen öffnen mit einem Überblick über OVERVIEW_YEARS Jahre */
 const OVERVIEW_YEARS = 100;
 const overviewWin = () => OVERVIEW_YEARS * 365.25;
 const isLongSpan = () => !S.st && S.tmax - S.t0 > overviewWin() * 1.2;
@@ -1622,18 +1645,6 @@ const MIN_VIEW_YEARS = 5;
 const initialPpd = () => S.st ? Math.min(S.maxPpd, Math.max(S.minPpd, dims().CW * 1.08 * S.st.abstand)) : Math.min(S.maxPpd, Math.max(S.minPpd, vpW() * .92 / (MIN_VIEW_YEARS * 365.25)));
 /* Scrollposition, bei der das Ende des Zeitstrahls (neuestes Ereignis samt Karte) ganz rechts sichtbar ist */
 const endScrollLeft = () => Math.max(0, S.contentRight + 2 * (S.geo ? S.geo.rem : 16) - $('#viewport').clientWidth);
-function overview(){
-  if (!S.data) return;
-  const vp = $('#viewport');
-  if (!isLongSpan()){ setZoom(S.minPpd, vp.clientWidth / 2); return; }
-  const c = xToDay(vp.scrollLeft + vp.clientWidth / 2), win = overviewWin();
-  S.ppd = overviewPpd(); layout();
-  if (!isBc(c)){
-    const lo = dayToX(S.t0) - vp.clientWidth * .04;                                        // Anfang: die ersten Jahre
-    vp.scrollLeft = Math.min(Math.max(dayToX(c - win / 2) - vp.clientWidth * .04, lo), Math.max(lo, endScrollLeft()));   // Ende: die letzten Jahre
-  }
-  centerAxis();
-}
 /* Zoom-Stufen 100 / 500 / 1000 Jahre: nur die, die kürzer sind als der Zeitstrahl (bei 10 Jahren oder bei Stationen keine); dahinter immer «Alles» */
 const ZOOM_STEPS = [100, 500, 1000];
 const zoomSteps = () => !S.data || S.st ? [] : ZOOM_STEPS.filter(y => S.tmax - S.t0 > y * 365.25 * 1.2);
@@ -1701,7 +1712,7 @@ function caption(e){
   const storyTag = S.story && S.story.set.has(e.id)
     ? `<em style="color:var(--danger)">Story «${esc(S.story.name)}» ${S.story.ids.indexOf(e.id) + 1}/${S.story.ids.length}</em>` : '';
   f.className = '';
-  f.innerHTML = `<span class="cd${nc(col)}" style="--c:${col}">${fmtEventHtml(e)}</span><strong>${esc(e.titel)}</strong>` +
+  f.innerHTML = `<span class="cd${nc(col)}" style="--c:${esc(col)}">${fmtEventHtml(e)}</span><strong>${esc(e.titel)}</strong>` +
     (e.beschreibung ? `<span>${esc(e.beschreibung)}</span>` : '') + storyTag + meta;
 }
 
@@ -1721,7 +1732,7 @@ async function openDetail(e){
   const sh = $('#sheet'), cat = S.cats[e.kat], col = colOf(e);
   const isUrl = /^https?:\/\//i.test(e.quelle || '');
   sh.innerHTML = `<button class="sheet-x" aria-label="Schliessen">✕</button>
-    <div class="meta">${cat ? `<span class="chip" style="--c:${col};cursor:default">${esc(cat.name)}</span>` : ''}<span>${fmtEventHtml(e)}</span>
+    <div class="meta">${cat ? `<span class="chip" style="--c:${esc(col)};cursor:default">${esc(cat.name)}</span>` : ''}<span>${fmtEventHtml(e)}</span>
       ${S.editing ? '<button class="btn" id="d-edit" style="margin-left:auto;margin-right:2rem">Bearbeiten</button>' : ''}</div>
     <h1>${esc(e.titel)}</h1>${hasImg(e) ? '<img class="hero" alt="">' : ''}
     ${e.beschreibung ? `<p class="lead">${esc(e.beschreibung)}</p>` : ''}
@@ -1743,8 +1754,8 @@ function closeDetail(){ S.det = null; $('#detail').hidden = true; }
 $('#detail').addEventListener('click', ev => { if (ev.target.id === 'detail') closeDetail(); });
 
 /* ========== Editor ========== */
-const ED = { open:false, pending:new Map() };
-const exists = async p => { try { await S.src.file(p); return true; } catch { return false; } };
+/* jobs: Bilder, die gerade vorbereitet werden. Speichern wartet auf sie; sie gehören immer zu dem Formular, in dem sie eingefügt wurden (ses). */
+const ED = { open:false, pending:new Map(), ses:null, saving:false };
 function imgExt(f){
   const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
   if (/hei[cf]/.test(t) || /\.hei[cf]$/.test(n)){ alert('HEIC-Bilder (iPhone) zeigt Chrome nicht an. Bitte als JPG oder PNG speichern.'); return null; }
@@ -1767,24 +1778,33 @@ async function shrinkImage(file, max = 2000){
     return new File([blob], (file.name || 'bild').replace(/\.[^.]+$/, '') + '.jpg', { type:'image/jpeg' });
   } catch { return file; }
 }
-async function stageImage(file){
-  try { file = await inMemory(await shrinkImage(file)); }            // eigene Kopie: das Originalbild darf danach gelöscht werden
+async function stageImage(file, ses = ED.ses){
+  let u8;
+  try { file = await within(shrinkImage(file), 25000, 'Bild').catch(() => file); u8 = new Uint8Array(await within(file.arrayBuffer(), 15000, 'Bild')); }      // eigene Kopie: das Originalbild darf danach gelöscht werden
   catch (e){ fail('Das Bild konnte nicht gelesen werden.', e); return null; }
-  log('Bild eingefügt', { typ:file.type, bytes:file.size });
-  if (file.size > 12e6){ alert(`Das Bild ist sehr gross (${(file.size / 1048576).toFixed(0)} MB) und liess sich nicht verkleinern. Bitte vorher in der Grösse reduzieren (z.B. mit «Vorschau» am Mac) oder ein kleineres Bild nehmen.`); return null; }
+  log('Bild eingefügt', { typ:file.type, bytes:u8.length });
+  if (u8.length > 12e6){ alert(`Das Bild ist sehr gross (${(u8.length / 1048576).toFixed(0)} MB) und liess sich nicht verkleinern. Bitte vorher in der Grösse reduzieren (z.B. mit «Vorschau» am Mac) oder ein kleineres Bild nehmen.`); return null; }
   const ext = imgExt(file); if (!ext) return null;
   let base = slug((file.name || '').replace(/\.[^.]+$/, ''));
   if (!base || /^(image|bild|screenshot|unbenannt)$/.test(base)) base = 'bild-' + Date.now().toString(36);
+  const same = p => thumbPath(p).toLowerCase(), list = await S.src.list(), used = new Set([...list, ...ses.pending.keys()].map(same));      // auch «foto.jpg» und «foto.png» unterscheiden: sie hätten dieselbe Vorschau
   let name = `bilder/${base}.${ext}`, n = 2;
-  while (ED.pending.has(name) || await exists(name)) name = `bilder/${base}-${n++}.${ext}`;
-  ED.pending.set(name, file); ED.dirty = true; return name;
+  while (used.has(same(name))) name = `bilder/${base}-${n++}.${ext}`;
+  ses.pending.set(name, new MemFile(u8, file.type || mimeOf(name))); return name;
+}
+/* Bilder einfügen; files: Liste oder Promise davon, use(Pfad) trägt das fertige Bild im Formular ein */
+function addImages(files, use){
+  const ses = ED.ses; ED.dirty = true;
+  const job = (async () => { for (const f of await files){ const p = await stageImage(f, ses); if (p && ED.ses === ses) use(p); } })()
+    .catch(e => fail('Das Bild konnte nicht eingefügt werden.', e)).finally(() => ses.jobs.delete(job));
+  ses.jobs.add(job); return job;
 }
 async function filesFromDT(dt){
   const fs = [...(dt.files || [])].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|svg|avif|hei[cf])$/i.test(f.name));
   if (fs.length) return fs;
   const url = (dt.getData('text/uri-list') || '').split('\n')[0].trim();
   if (/^https?:/i.test(url)){
-    try { const b = await (await fetch(url)).blob(); if (b.type.startsWith('image/')) return [new File([b], url.split('/').pop().split('?')[0] || 'bild', { type:b.type })]; } catch {}
+    try { const b = await within(fetch(url).then(q => q.blob()), 15000, 'Bild'); if (b.type.startsWith('image/')) return [new File([b], url.split('/').pop().split('?')[0] || 'bild', { type:b.type })]; } catch {}
     alert('Dieses Bild lässt sich nicht direkt ziehen (Schutz der Webseite).\nRechtsklick auf das Bild → «Bild kopieren», dann hier mit Strg+V einfügen.');
   }
   return [];
@@ -1792,7 +1812,7 @@ async function filesFromDT(dt){
 function insertAtCursor(ta, text){ ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
 /* Vorschau des Standardbilds aus den aktuellen Formularwerten */
 function edTile(){
-  if (S.st){ const i = S.st.idx.get($('#f-st').value), k = S.cats[$('#f-kat').value]; return tileHtml(i == null ? null : { y:stNum(S.st.list[i].label, i), bc:false }, k ? k.farbe : NOCAT); }
+  if (S.st){ const all = S.data.achse.stationen, i = stOrd().get($('#f-st').value), k = S.cats[$('#f-kat').value]; return tileHtml(i == null ? null : { y:stNum(String(all[i].label ?? ''), i), bc:false }, k ? k.farbe : NOCAT); }
   const iso = normDateInput($('#f-datum').value, $('#f-bc').checked), kat = S.cats[$('#f-kat').value];
   return tileHtml(iso ? parseDate(iso) : null, kat ? kat.farbe : NOCAT);
 }
@@ -1803,7 +1823,7 @@ async function showEdImage(){
   if (p === 'keins'){ box.textContent = 'Kein Bild'; return; }
   if (!p){ box.innerHTML = edTile(); return; }
   const img = el('img'); box.append(img);
-  try { const u = ED.pending.has(p) ? URL.createObjectURL(ED.pending.get(p)) : await assetUrl(p); img.src = u; showCrop(u, p); }
+  try { const u = ED.pending.has(p) ? URL.createObjectURL(ED.pending.get(p).blob()) : await assetUrl(p); img.src = u; showCrop(u, p); }
   catch { img.remove(); box.textContent = `Bild «${p}» nicht gefunden.`; showCrop(null); }
 }
 /* Ausschnitt im Editor: Bild im Kreis ziehen, Zoom-Regler; gespeichert wird nur die Position (bildAusschnitt), das Bild bleibt unverändert */
@@ -1839,10 +1859,14 @@ async function openEditor(ev, pre = {}){
   const isNew = !ev;
   const raw = isNew ? { id:'', titel:'', datum:pre.datum || '', ...(S.st ? { station:pre.station || S.st.list[0].id } : {}), kategorie:pre.kategorie || '', beschreibung:'' }
                     : JSON.parse(JSON.stringify(S.data.events.find(x => x.id === ev.id)));
-  Object.assign(ED, { open:true, isNew, raw, pending:new Map(), dirty:false, noteOrig:'' });
+  /* Notiz zuerst lesen: Sonst könnte man speichern, bevor sie da ist. Unlesbar: Der Verweis bleibt, solange nichts Neues geschrieben wird. */
+  let noteOrig = '', noteErr = false;
+  if (raw.notiz){ try { noteOrig = await within(S.src.text(raw.notiz), 8000, 'Notiz'); } catch (e){ noteErr = true; log('Notiz nicht lesbar', raw.notiz + '  ' + errInfo(e)); } if (!S.editing || !S.data) return; }
+  const ses = { pending:new Map(), jobs:new Set() };
+  Object.assign(ED, { open:true, isNew, raw, ses, pending:ses.pending, dirty:false, saving:false, noteOrig, noteErr });
   const cats = S.data.kategorien;
   const sh = $('#edsheet');
-  const stOpts = S.st ? S.st.list.map(t => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join('') : '', unit = esc((S.data.achse && S.data.achse.einheit) || 'Station');
+  const stOpts = S.st ? S.data.achse.stationen.map(t => `<option value="${esc(String(t.id))}">${esc(String(t.label ?? ''))}${S.stHidden.has(String(t.id)) ? ' (ausgeblendet)' : ''}</option>`).join('') : '', unit = esc((S.data.achse && S.data.achse.einheit) || 'Station');
   const stRow = `<div class="row"><div><label>${unit}</label><select id="f-st">${stOpts}</select></div>
       <div><label>Bis (optional, macht einen Bereich)</label><select id="f-st2"><option value="">(nur dieses ${unit})</option>${stOpts}</select></div></div>`;
   sh.innerHTML = `<button class="sheet-x" id="f-x" aria-label="Schliessen">✕</button>
@@ -1887,7 +1911,7 @@ async function openEditor(ev, pre = {}){
   $('#f-kat').value = cats.some(c => c.id === raw.kategorie) ? raw.kategorie : '';
   $('#f-besch').value = raw.beschreibung || ''; $('#f-quelle').value = raw.quelle || '';
   const dirty = () => ED.dirty = true;
-  sh.addEventListener('input', dirty);
+  sh.oninput = dirty;
   const dateHint = (inp, out, bcBox) => {
     const v = $(inp).value.trim(), h = $(out);
     if (!v){ h.textContent = ''; h.className = 'hintline'; return; }
@@ -1908,22 +1932,21 @@ async function openEditor(ev, pre = {}){
   hints(); showEdImage();
   const drop = $('#f-drop');
   drop.onclick = () => $('#f-file').click();
-  $('#f-file').onchange = async ev2 => { const f = ev2.target.files[0]; if (f){ const p = await stageImage(f); if (p){ ED.raw.bild = p; showEdImage(); } } ev2.target.value = ''; };
+  const asBild = ED.asBild = p => { ED.raw.bild = p; showEdImage(); }, inNotiz = p => insertAtCursor($('#f-notiz'), `\n![](../${p})\n`);
+  $('#f-file').onchange = async ev2 => { const t = ev2.target, f = t.files[0]; if (f) await addImages([f], asBild); t.value = ''; };
   initCropUi();
   $('#f-imgstd').onclick = () => { ED.raw.bild = ''; ED.dirty = true; showEdImage(); };
   $('#f-imgnone').onclick = () => { ED.raw.bild = 'keins'; ED.dirty = true; showEdImage(); };
   drop.ondragover = ev2 => { ev2.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = async ev2 => { ev2.preventDefault(); ev2.stopPropagation(); drop.classList.remove('over');
-    const f = (await filesFromDT(ev2.dataTransfer))[0]; if (f){ const p = await stageImage(f); if (p){ ED.raw.bild = p; showEdImage(); } } };
+  drop.ondrop = ev2 => { ev2.preventDefault(); ev2.stopPropagation(); drop.classList.remove('over'); return addImages(filesFromDT(ev2.dataTransfer).then(l => l.slice(0, 1)), asBild); };
   const ta = $('#f-notiz');
   ta.ondragover = ev2 => ev2.preventDefault();
-  ta.ondrop = async ev2 => { ev2.preventDefault(); ev2.stopPropagation(); for (const f of await filesFromDT(ev2.dataTransfer)){ const p = await stageImage(f); if (p) insertAtCursor(ta, `\n![](../${p})\n`); } };
-  sh.onpaste = async ev2 => {
+  ta.ondrop = ev2 => { ev2.preventDefault(); ev2.stopPropagation(); return addImages(filesFromDT(ev2.dataTransfer), inNotiz); };
+  sh.onpaste = ev2 => {
     const fs = [...(ev2.clipboardData ? ev2.clipboardData.files : [])].filter(f => f.type.startsWith('image/'));
     if (!fs.length) return; ev2.preventDefault();
-    for (const f of fs){ const p = await stageImage(f); if (!p) continue;
-      if (ev2.target === ta) insertAtCursor(ta, `\n![](../${p})\n`); else { ED.raw.bild = p; showEdImage(); } }
+    return addImages(fs, ev2.target === ta ? inNotiz : asBild);
   };
   $('#t-write').onclick = () => { $('#f-notiz').hidden = false; $('#f-prev').hidden = true; $('#t-write').classList.add('on'); $('#t-prev').classList.remove('on'); };
   $('#t-prev').onclick = () => { const b = $('#f-prev'); b.innerHTML = renderMd(ta.value, 'notizen'); resolveMdImages(b);
@@ -1931,12 +1954,12 @@ async function openEditor(ev, pre = {}){
   $('#f-x').onclick = $('#f-cancel').onclick = cancelEditor;
   $('#f-save').onclick = saveEditor;
   const del = $('#f-del'); if (del) del.onclick = deleteEvent;
+  ta.value = noteOrig; if (noteErr) ta.placeholder = `Die Notiz «${raw.notiz}» ist nicht lesbar. Sie bleibt verknüpft, solange hier nichts geschrieben wird.`;
   $('#editor').hidden = false; sh.scrollTop = 0;
-  if (raw.notiz){ try { ED.noteOrig = await S.src.text(raw.notiz); } catch { ED.noteOrig = ''; } ta.value = ED.noteOrig; }
-  (isNew ? $('#f-titel') : $('#f-titel')).focus();
+  $('#f-titel').focus();
 }
 function cancelEditor(){ if (ED.dirty && !confirm('Änderungen verwerfen?')) return; closeEditor(); }
-function closeEditor(){ ED.open = false; $('#editor').hidden = true; }
+function closeEditor(){ ED.open = false; ED.ses = null; $('#editor').hidden = true; }
 $('#editor').addEventListener('keydown', ev => {
   if (ev.key === 'Escape'){ ev.preventDefault(); cancelEditor(); }
   else if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)){ ev.preventDefault(); saveEditor(); }
@@ -1944,11 +1967,19 @@ $('#editor').addEventListener('keydown', ev => {
 ['dragover', 'drop'].forEach(t => $('#editor').addEventListener(t, ev => ev.preventDefault()));
 async function saveEditor(){
   const err = m => { $('#f-err').textContent = m; return false; };
+  if (!ED.open || ED.saving) return false;
+  const ses = ED.ses; let offen = false;
+  if (ses.jobs.size){                                              // Bilder, die noch vorbereitet werden, gehören dazu
+    ED.saving = true; $('#f-save').disabled = true; err('Bild wird vorbereitet …');
+    await within(Promise.all([...ses.jobs]), 30000, 'Bild').catch(e => { offen = true; log('Bild nicht bereit', errInfo(e)); });
+    if (ED.ses !== ses) return false;                              // inzwischen abgebrochen
+    ED.saving = false; $('#f-save').disabled = false; err('');
+  }
   const titel = $('#f-titel').value.trim(); if (!titel) return err('Titel fehlt.');
   const raw = ED.raw; let d = null, st1 = null;
   if (S.st){
     st1 = $('#f-st').value; const st2 = $('#f-st2').value; if (!st1) return err('Station fehlt.');
-    if (st2 && S.st.idx.get(st2) <= S.st.idx.get(st1)) return err('«Bis» muss nach dem Beginn liegen.');
+    const o = stOrd(); if (st2 && o.get(st2) <= o.get(st1)) return err('«Bis» muss nach dem Beginn liegen.');
     raw.titel = titel; raw.station = st1; raw.stationEnde = st2 || undefined; delete raw.datum; delete raw.ende;
   } else {
     d = normDateInput($('#f-datum').value, $('#f-bc').checked); if (!d) return err('Datum fehlt oder Format nicht erkannt.');
@@ -1961,28 +1992,31 @@ async function saveEditor(){
   raw.beschreibung = $('#f-besch').value.trim() || undefined; raw.quelle = $('#f-quelle').value.trim() || undefined;
   if (!raw.bild) delete raw.bild;
   if (!raw.bild || raw.bild === 'keins') delete raw.bildAusschnitt;
-  if (ED.isNew) raw.id = uniqueId(slug(titel) + '-' + (S.st ? S.st.idx.get(st1) + 1 : yearTag(parseDate(d))));
-  $('#f-save').disabled = true;
+  if (ED.isNew) raw.id = uniqueId(slug(titel) + '-' + (S.st ? stOrd().get(st1) + 1 : yearTag(parseDate(d))));
+  ED.saving = true; $('#f-save').disabled = true;
   try {
-    const note = $('#f-notiz').value;
+    const note = $('#f-notiz').value, old = ED.isNew ? null : S.data.events.find(x => x.id === raw.id);
     if (note.trim()){
       if (!raw.notiz) raw.notiz = `notizen/${raw.id}.md`;
       if (note !== ED.noteOrig){ await S.src.write(raw.notiz, note.replace(/\s+$/, '') + '\n'); if (S.trail) S.trail.touched.add(raw.id); }
-    } else if (raw.notiz){ delete raw.notiz; }
-    for (const [p, blob] of ED.pending){
-      const rel = '../' + p;
-      if (p === raw.bild || note.includes(rel)) await S.src.write(p, blob);
-    }
+    } else if (raw.notiz && !ED.noteErr) delete raw.notiz;
+    for (const [p, f] of ses.pending) if (p === raw.bild || note.includes('../' + p)) await S.src.write(p, f);
     Object.keys(raw).forEach(k => raw[k] === undefined && delete raw[k]);
-    if (ED.isNew) S.data.events.push(raw); else { const i = S.data.events.findIndex(x => x.id === raw.id); S.data.events[i] = raw; }
-    S.sel = null; refresh();
-    const ne = S.events.find(x => x.id === raw.id); if (ne){ S.sel = null; select(ne); }
-    closeEditor(); await saveData();
-  } catch (e2){ err('Fehler: ' + e2.message); $('#f-save').disabled = false; }
+    const i = S.data.events.findIndex(x => x.id === raw.id); if (i < 0) S.data.events.push(raw); else S.data.events[i] = raw;
+    /* Was gerade gespeichert wurde, soll sichtbar sein */
+    if (raw.kategorie && (!old || old.kategorie !== raw.kategorie)) S.hidden.delete(raw.kategorie);
+    if (S.st && (!old || String(old.station) !== st1)) S.stHidden.delete(st1);
+    S.sel = null; closeEditor();
+    await commit(() => { refresh(); const ne = S.events.find(x => x.id === raw.id); if (ne) select(ne); });
+    if (offen) showBar({ text:'Gespeichert, aber ohne das zuletzt eingefügte Bild.', sub:'Das Bild liess sich nicht rechtzeitig vorbereiten. Bitte nochmals einfügen, am besten kleiner.', err:true, x:true });
+  } catch (e2){ log('FEHLER: Eintrag speichern', errInfo(e2)); err('Fehler: ' + e2.message); $('#f-save').disabled = false; }
+  finally { ED.saving = false; }
 }
 async function deleteEvent(){
-  if (!confirm(`«${ED.raw.titel}» löschen?\n\nNotiz- und Bilddateien bleiben im Ordner erhalten, nur der Eintrag verschwindet.`)) return;
-  S.data.events = S.data.events.filter(x => x.id !== ED.raw.id); S.sel = null; refresh(); closeEditor(); await saveData();
+  if (ED.saving || !confirm(`«${ED.raw.titel}» löschen?\n\nNotiz- und Bilddateien bleiben in der Zip-Datei erhalten, nur der Eintrag verschwindet.`)) return;
+  const id = ED.raw.id; S.data.events = S.data.events.filter(x => x.id !== id);
+  for (const s of S.data.stories) if (s.events.includes(id)) s.events = s.events.filter(x => x !== id);
+  S.sel = null; closeEditor(); await commit();
 }
 
 /* ========== Hintergrundfarbe (pro Zeitstrahl, nur im hellen Modus) ========== */
@@ -2054,7 +2088,6 @@ $('#stSel').onclick = ev => { ev.stopPropagation(); toggleStPop(); };
 document.addEventListener('click', ev => { const p = $('#stPop'); if (!p.hidden && !(ev.composedPath ? ev.composedPath() : []).some(x => x === p || x === $('#stSel'))) p.hidden = true; });
 
 /* ========== Infobox (Pergament-Karte beim Öffnen) ========== */
-let ibEl = null;
 const ibData = () => { const b = S.data && S.data.infobox; return b && (String(b.titel || '').trim() || String(b.text || '').trim()) ? b : null; };
 function hideInfobox(){ const b = $('#infobox'); b.classList.remove('show'); b.hidden = true; b.textContent = ''; }
 function syncInfobox(){ $('#mInfobox').hidden = !ibData(); }
@@ -2078,13 +2111,15 @@ const MKCOL = [['', 'Grau'], ['#c8452f', 'Rot'], ['#2b59c3', 'Blau'], ['#1e7a4f'
 const SET = { mk:[], raster:0, cats:[], titel:'', size:'normal', bg:'warm', pal:-1, sts:[], abst:'normal', bm:'gleich', am:4, multi:false, multiText:'', ib:{ aktiv:false, titel:'', text:'', sek:8 } };
 function openSettings(){
   if (!S.data || !S.src.canWrite){ return; }
-  SET.pal = -1; SET.multi = false; SET.multiText = ''; SET.bg = BGCOL[S.data.hintergrund] ? S.data.hintergrund : 'warm'; SET.titel = S.data.titel || ''; SET.size = ['klein', 'gross'].includes(S.data.kartengroesse) ? S.data.kartengroesse : 'normal'; SET.cats = S.data.kategorien.map(c => ({ ...c }));
+  SET.pal = -1; SET.multi = false; SET.multiText = ''; SET.bg = BGCOL[S.data.hintergrund] ? S.data.hintergrund : 'warm'; SET.titel = S.data.titel || ''; SET.size = ['klein', 'gross'].includes(S.data.kartengroesse) ? S.data.kartengroesse : 'normal'; SET.cats = S.data.kategorien.map(c => ({ ...c, name:String(c.name ?? '') }));
   { const b = S.data.infobox || {}; SET.ib = { aktiv: !!S.data.infobox && b.aktiv !== false, titel:String(b.titel || ''), text:String(b.text || ''), sek: b.sekunden === 0 ? 0 : (Number(b.sekunden) > 0 ? Math.min(120, Number(b.sekunden)) : 8) }; }
   SET.mk = (S.data.markierungen || []).map(m => { const o = { ...m }; if (!S.st) for (const [k, b] of [['von', '_vb'], ['bis', '_bb']]) if (isBcDate(m[k])){ o[b] = true; o[k] = toSwissInput(m[k]); } return o; }); SET.raster = RASTER.includes(Number(S.data.raster)) ? Number(S.data.raster) : 0;
   SET.sts = S.st ? S.data.achse.stationen.map(t => ({ ...t })) : []; SET.abst = S.st && ABSTAND[S.data.achse.abstand] ? S.data.achse.abstand : 'normal';
   SET.bm = S.st && S.data.achse.breitenmodus === 'auto' ? 'auto' : 'gleich'; SET.am = S.st && [2, 4, 6, 8].includes(Number(S.data.achse.autoMax)) ? Number(S.data.achse.autoMax) : 4;
-  renderSettings(); $('#settings').hidden = false;
+  SET.orig = setKey(); renderSettings(); $('#settings').hidden = false;
 }
+const setKey = () => JSON.stringify([SET.titel, SET.size, SET.bg, SET.cats, SET.sts, SET.abst, SET.bm, SET.am, SET.ib, SET.mk, SET.raster, SET.multiText.trim()]);
+function cancelSettings(){ if (setKey() !== SET.orig && !confirm('Änderungen verwerfen?')) return; $('#settings').hidden = true; }
 function renderSettings(){
   const sh = $('#setsheet'), used = id => S.data.events.filter(e => e.kategorie === id).length;
   sh.innerHTML = `<button class="sheet-x" id="s-x" aria-label="Schliessen">✕</button><h2>${S.st ? 'Einstellungen' : 'Zeitstrahl-Einstellungen'}</h2>
@@ -2219,7 +2254,7 @@ function renderSettings(){
   });
   $('#s-add').disabled = SET.cats.length >= MAXCATS;
   $('#s-add').onclick = () => { const free = PALETTE.concat(EXTRA).find(p => !SET.cats.some(c => c.farbe === p)) || PALETTE[0]; SET.cats.push({ id:'', name:'Neue Kategorie', farbe:free }); renderSettings(); };
-  $('#s-x').onclick = $('#s-cancel').onclick = () => $('#settings').hidden = true;
+  $('#s-x').onclick = $('#s-cancel').onclick = cancelSettings;
   $('#s-save').onclick = async () => {
     let ibChanged = false;
     if (SET.cats.some(c => !c.name.trim())) return $('#s-err').textContent = 'Jede Kategorie braucht einen Namen.';
@@ -2238,15 +2273,16 @@ function renderSettings(){
         if (bereich){ const pb = normDateInput(String(bis || ''), !!m._bb); if (!pb) { e1(m); $('#s-err').textContent += 'Ende fehlt oder Format nicht erkannt (z.B. 1945).'; return; }
           if (parseDate(pb, true).day < parseDate(pv).day) { e1(m); $('#s-err').textContent += 'Ende liegt vor dem Beginn.'; return; } bis = pb; }
       }
-      mks.push({ id: m.id || 'm' + (mks.length + 1) + '-' + Date.now().toString(36).slice(-3), art: bereich ? 'bereich' : 'linie', von, ...(bereich ? { bis } : {}), ...(String(m.text || '').trim() ? { text:String(m.text).trim() } : {}), ...(m.farbe ? { farbe:m.farbe } : {}), ...(m.aktiv === false ? { aktiv:false } : {}), ...(m.ansicht === 'achse' || m.ansicht === 'bahnen' ? { ansicht:m.ansicht } : {}) });
+      const { _vb, _bb, id:_i, art:_a, von:_v, bis:_b, text:_t, farbe:_f, aktiv:_k, ansicht:_s, ...rest } = m;      // rest: Felder, die diese Version nicht kennt
+      mks.push({ id: m.id || 'm' + (mks.length + 1) + '-' + Date.now().toString(36).slice(-3), art: bereich ? 'bereich' : 'linie', von, ...(bereich ? { bis } : {}), ...(String(m.text || '').trim() ? { text:String(m.text).trim() } : {}), ...(m.farbe ? { farbe:m.farbe } : {}), ...(m.aktiv === false ? { aktiv:false } : {}), ...(m.ansicht === 'achse' || m.ansicht === 'bahnen' ? { ansicht:m.ansicht } : {}), ...rest });
     }
     const ids = new Set(SET.cats.map(c => c.id).filter(Boolean)); const out = [];
     for (const c of SET.cats){
       let id = c.id; if (!id){ let b = slug(c.name) || 'kategorie', n = 2; id = b; while (ids.has(id)) id = `${b}-${n++}`; ids.add(id); }
-      out.push({ id, name: c.name.trim(), farbe: c.farbe, ...(c.darstellung === 'balken' ? { darstellung:'balken' } : {}), ...(c.hintergrund ? { hintergrund:true } : {}) });
+      out.push({ ...c, id, name: c.name.trim() });
     }
     { const before = JSON.stringify(S.data.infobox || null);
-      if (SET.ib.titel.trim() || SET.ib.text.trim()) S.data.infobox = { aktiv:!!SET.ib.aktiv, titel:SET.ib.titel.trim(), text:SET.ib.text.trim(), ...(SET.ib.sek !== 8 ? { sekunden:SET.ib.sek } : {}) }; else delete S.data.infobox;
+      if (SET.ib.titel.trim() || SET.ib.text.trim()) { const { sekunden, ...alt } = S.data.infobox || {}; S.data.infobox = { ...alt, aktiv:!!SET.ib.aktiv, titel:SET.ib.titel.trim(), text:SET.ib.text.trim(), ...(SET.ib.sek !== 8 ? { sekunden:SET.ib.sek } : {}) }; } else delete S.data.infobox;
       ibChanged = before !== JSON.stringify(S.data.infobox || null); }
     S.data.titel = SET.titel.trim() || S.src.name; S.data.kategorien = out;
     if (SET.size !== 'normal') S.data.kartengroesse = SET.size; else delete S.data.kartengroesse;
@@ -2257,20 +2293,22 @@ function renderSettings(){
     let abChanged = false;
     if (S.st){
       abChanged = (S.data.achse.abstand || 'normal') !== SET.abst;
-      S.data.achse.stationen = SET.sts.map(t => ({ id:t.id, label:String(t.label).trim(), ...(t.breite ? { breite:t.breite } : {}) }));
+      S.data.achse.stationen = SET.sts.map(t => { const o = { ...t, label:String(t.label).trim() }; if (!o.breite) delete o.breite; return o; });
       if (SET.abst === 'normal') delete S.data.achse.abstand; else S.data.achse.abstand = SET.abst;
       if (SET.bm === 'auto'){ S.data.achse.breitenmodus = 'auto'; if (SET.am === 4) delete S.data.achse.autoMax; else S.data.achse.autoMax = SET.am; } else { delete S.data.achse.breitenmodus; delete S.data.achse.autoMax; }
     }
     S.data.events.forEach(e => { if (e.kategorie && !ids.has(e.kategorie)) delete e.kategorie; });
     $('#ttl').textContent = S.data.titel; document.title = winTitle(S.data.titel);
     [...S.hidden].forEach(h => { if (!ids.has(h)) S.hidden.delete(h); });
-    $('#settings').hidden = true; refresh(); syncInfobox();
-    if (ibChanged && S.data.infobox && S.data.infobox.aktiv) showInfobox();
-    if (abChanged){ S.ppd = initialPpd(); layout(); renderTicks(); }
-    await saveData();
+    $('#settings').hidden = true;
+    await commit(() => {
+      refresh(); syncInfobox();
+      if (ibChanged && S.data.infobox && S.data.infobox.aktiv) showInfobox();
+      if (abChanged){ S.ppd = initialPpd(); layout(); renderTicks(); }
+    });
   };
 }
-$('#settings').addEventListener('keydown', ev => { if (ev.key === 'Escape'){ ev.preventDefault(); $('#settings').hidden = true; } });
+$('#settings').addEventListener('keydown', ev => { if (ev.key === 'Escape'){ ev.preventDefault(); cancelSettings(); } });
 
 /* ========== Stories (roter Faden) ========== */
 function syncStorySelect(){
@@ -2299,7 +2337,7 @@ function openStories(){
   renderStories(); $('#stories').hidden = false;
 }
 function renderStories(){
-  const sh = $('#storysheet');
+  const sh = $('#storysheet'), da = new Set(S.data.events.map(e => e.id)), zahl = ids => [...ids].filter(x => da.has(x)).length;      // gelöschte Einträge nicht mitzählen
   if (STO.mode === 'list'){
     const stories = S.data.stories;
     sh.innerHTML = `<button class="sheet-x" id="st-x" aria-label="Schliessen">✕</button><h2>Stories verwalten</h2>
@@ -2311,14 +2349,13 @@ function renderStories(){
     if (!stories.length) list.innerHTML = '<p class="mute">Noch keine Story angelegt.</p>';
     stories.forEach(s => {
       const row = el('div', 'catrow');
-      const name = el('span'); name.style.flex = '1'; name.textContent = `${s.name} (${s.events.length} ${S.st ? (s.events.length === 1 ? 'Eintrag' : 'Einträge') : (s.events.length === 1 ? 'Ereignis' : 'Ereignisse')})`;
+      const name = el('span'); name.style.flex = '1'; name.textContent = `${s.name} (${zahl(s.events)} ${S.st ? (zahl(s.events) === 1 ? 'Eintrag' : 'Einträge') : (zahl(s.events) === 1 ? 'Ereignis' : 'Ereignisse')})`;
       const edit = el('button', 'mini'); edit.textContent = 'Bearbeiten';
       edit.onclick = () => { STO.mode = 'edit'; STO.editing = { id:s.id, name:s.name, events:new Set(s.events) }; STO.catHidden = new Set(); renderStories(); };
       const del = el('button', 'mini'); del.textContent = '✕'; del.title = 'Löschen';
       del.onclick = async () => {
         if (!confirm(`Story «${s.name}» löschen?`)) return;
-        S.data.stories = S.data.stories.filter(x => x.id !== s.id); if (S.story && S.story.id === s.id) activateStory(null);
-        syncStorySelect(); layout(); renderStories(); await saveData();
+        S.data.stories = S.data.stories.filter(x => x.id !== s.id); await commit(() => { if (S.story && S.story.id === s.id) activateStory(null); syncStorySelect(); layout(); renderStories(); });
       };
       row.append(name, edit, del); list.append(row);
     });
@@ -2365,7 +2402,7 @@ function renderStories(){
       });
       updateCount();
     }
-    function updateCount(){ $('#st-count').textContent = `${ev.events.size} von ${S.events.length} ausgewählt`; }
+    function updateCount(){ $('#st-count').textContent = `${zahl(ev.events)} von ${S.events.length} ausgewählt`; }
     $('#st-search').oninput = renderEventList;
     $('#st-onlysel').onclick = () => {
       onlySel = !onlySel; $('#st-onlysel').classList.toggle('on', onlySel);
@@ -2376,19 +2413,19 @@ function renderStories(){
     const del = $('#st-del');
     if (del) del.onclick = async () => {
       if (!confirm(`Story «${ev.name}» löschen?`)) return;
-      S.data.stories = S.data.stories.filter(x => x.id !== ev.id); if (S.story && S.story.id === ev.id) activateStory(null);
-      STO.mode = 'list'; syncStorySelect(); layout(); renderStories(); await saveData();
+      S.data.stories = S.data.stories.filter(x => x.id !== ev.id); STO.mode = 'list';
+      await commit(() => { if (S.story && S.story.id === ev.id) activateStory(null); syncStorySelect(); layout(); renderStories(); });
     };
     $('#st-save').onclick = async () => {
       const name = $('#st-name').value.trim(); if (!name) return $('#st-err').textContent = 'Name fehlt.';
       if (!ev.events.size) return $('#st-err').textContent = V('Mindestens ein Ereignis auswählen.');
       let id = ev.id;
       if (!id){ const ids = new Set((S.data.stories || []).map(x => x.id)); let b = slug(name) || 'story', n = 2; id = b; while (ids.has(id)) id = `${b}-${n++}`; }
-      const rec = { id, name, events:[...ev.events] };
       S.data.stories = S.data.stories || [];
       const i = S.data.stories.findIndex(x => x.id === id);
+      const rec = { ...(i >= 0 ? S.data.stories[i] : {}), id, name, events:[...ev.events].filter(x => da.has(x)) };
       if (i >= 0) S.data.stories[i] = rec; else S.data.stories.push(rec);
-      STO.mode = 'list'; syncStorySelect(); if (S.story && S.story.id === id) activateStory(id); renderStories(); await saveData();
+      STO.mode = 'list'; await commit(() => { syncStorySelect(); if (S.story && S.story.id === id) activateStory(id); renderStories(); });
     };
   }
 }
@@ -2424,27 +2461,23 @@ $('#stage').addEventListener('dblclick', ev => {
 /* ========== Export als Zip (ohne Bibliothek, ohne Kompression — Bilder sind schon komprimiert) ========== */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crcUpdate = (c, buf) => { for (let i = 0; i < buf.length; i++) c = CRC_T[(c ^ buf[i]) & 255] ^ (c >>> 8); return c; };
-async function crcOf(blob){
-  let c = 0xFFFFFFFF;
-  if (blob.stream){ const r = blob.stream().getReader(); for (;;){ const { done, value } = await r.read(); if (done) break; c = crcUpdate(c, value); } }
-  else c = crcUpdate(c, new Uint8Array(await blob.arrayBuffer()));
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
+const crcBytes = u8 => (crcUpdate(0xFFFFFFFF, u8) ^ 0xFFFFFFFF) >>> 0;
 function dosDateTime(ms){
   const d = new Date(ms || Date.now()), y = Math.max(1980, d.getFullYear());
   return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
 }
+/* entries: { path, bytes } oder { path, blob } */
 async function buildZip(root, entries, onProgress){
   const enc = new TextEncoder(), parts = [], central = []; let offset = 0, n = 0;
   const u16 = (v, a, i) => { a[i] = v & 255; a[i + 1] = (v >>> 8) & 255; };
   const u32 = (v, a, i) => { a[i] = v & 255; a[i + 1] = (v >>> 8) & 255; a[i + 2] = (v >>> 16) & 255; a[i + 3] = (v >>> 24) & 255; };
-  for (const { path, blob, crc: known } of entries){
-    const name = enc.encode(root + '/' + path), size = blob.size, crc = known ?? await crcOf(blob), t = dosDateTime(blob.lastModified);
+  for (const { path, blob, bytes, crc: known } of entries){
+    const u8 = bytes || new Uint8Array(await blob.arrayBuffer()), name = enc.encode(root + '/' + path), size = u8.length, crc = known ?? crcBytes(u8), t = dosDateTime(blob && blob.lastModified);
     if (size >= 0xFFFFFFFF || offset >= 0xFFFFFFFF) throw new Error('Die Daten sind für eine Zip-Datei zu gross (über 4 GB). Bitte den Ordner direkt kopieren.');
     const lh = new Uint8Array(30 + name.length);
     u32(0x04034b50, lh, 0); u16(20, lh, 4); u16(0x0800, lh, 6); u16(0, lh, 8); u16(t.time, lh, 10); u16(t.date, lh, 12);
     u32(crc, lh, 14); u32(size, lh, 18); u32(size, lh, 22); u16(name.length, lh, 26); u16(0, lh, 28); lh.set(name, 30);
-    parts.push(lh, blob);
+    parts.push(lh, u8);
     const ch = new Uint8Array(46 + name.length);
     u32(0x02014b50, ch, 0); u16(20, ch, 4); u16(20, ch, 6); u16(0x0800, ch, 8); u16(0, ch, 10); u16(t.time, ch, 12); u16(t.date, ch, 14);
     u32(crc, ch, 16); u32(size, ch, 20); u32(size, ch, 24); u16(name.length, ch, 28); u32(0, ch, 30); u32(0, ch, 34); u32(0, ch, 38); u32(offset, ch, 42); ch.set(name, 46);
@@ -2457,22 +2490,27 @@ async function buildZip(root, entries, onProgress){
   u32(0x06054b50, end, 0); u16(n, end, 8); u16(n, end, 10); u32(central.reduce((a, c) => a + c.length, 0), end, 12); u32(offset, end, 16);
   return new Blob([...parts, ...central, end], { type:'application/zip' });
 }
-/* Alle Dateien für die Zip einsammeln. Eine einzelne unlesbare Datei (z.B. ein Bild) verhindert das Sichern nicht, sie wird gemeldet. */
-async function collectFiles(src){
-  const entries = [], missing = [], paths = (await src.list()).filter(p => !skipExport(p));
-  if (!paths.includes('zeitstrahl.json')) paths.push('zeitstrahl.json');
-  for (const path of paths.sort()){
-    try { const blob = await src.file(path); entries.push({ path, blob, crc: await crcOf(blob) }); }
-    catch (e){
-      if (path === 'zeitstrahl.json' && S.src === src && S.data){ const blob = new Blob([JSON.stringify(S.data, null, 2)], { type:'application/json' }); entries.push({ path, blob }); }
-      else { missing.push(path); log('Datei nicht lesbar', path + '  ' + errInfo(e)); }
-    }
+/* Alle Dateien für die Zip einsammeln. zeitstrahl.json kommt immer aus dem Fenster (S.data), nie aus einer Datei.
+   Eine einzelne unlesbare Datei (z.B. ein Bild) verhindert das Sichern nicht, sie wird gemeldet. nurText: Notausgang ohne Bilder. */
+async function collectFiles(src, nurText = false){
+  const entries = [], missing = []; let t = Date.now();
+  if (S.src === src && S.data) entries.push({ path:'zeitstrahl.json', bytes:new TextEncoder().encode(JSON.stringify(S.data, null, 2)) });
+  for (const path of (await src.list()).filter(p => !skipExport(p)).sort()){
+    if (path === 'zeitstrahl.json' && entries.length && entries[0].path === path) continue;
+    if (nurText && /^bilder\//.test(path)){ missing.push(path); continue; }
+    try {
+      const f = src.raw ? src.raw(path) : await within(src.file(path), 15000, path), bytes = await within(bytesOf(f), 15000, path);
+      if (f.crc === undefined || !(f instanceof MemFile)){
+        const crc = crcBytes(bytes); if (f instanceof MemFile) f.crc = crc;      // Prüfsumme merken: Der Inhalt einer MemFile ändert sich nie
+        entries.push({ path, bytes, crc }); if (Date.now() - t > 30){ await breathe(); t = Date.now(); }      // Bedienung nicht blockieren
+      } else entries.push({ path, bytes, crc:f.crc });
+    } catch (e){ missing.push(path); log('Datei nicht lesbar', path + '  ' + errInfo(e)); }
   }
   return { entries, missing };
 }
 /* Fertige Zip prüfen: lesbar, und zeitstrahl.json ist vollständig darin */
 async function checkZip(blob){
-  const files = await unzipBlob(blob), j = files.get('zeitstrahl.json');
+  const files = await unzipBlob(blob), j = files.get('zeitstrahl.json'); if (files.weg.length) throw new Error('Die Zip-Datei ist unvollständig.');
   if (!Array.isArray(JSON.parse(await j.text()).events)) throw new Error('Die Zip-Datei ist unvollständig.');
 }
 async function exportZip(){
@@ -2480,11 +2518,12 @@ async function exportZip(){
   const adm = $('#admin');
   try {
     adm.classList.add('show'); setStatus('Export läuft …', false, true);
-    await saveChain;                                            // ausstehende Speicherungen abwarten
+    await settled();                                            // ausstehende Speicherungen abwarten
     const { entries, missing } = await collectFiles(S.src);
     const root = slug(S.data.titel || S.src.name) || 'zeitstrahl';
     const blob = await buildZip(root, entries, (i, n) => setStatus(`Export … ${i}/${n}`, false, true));
     const how = await deliverFile(blob, `${root}_${zipStamp()}.zip`);
+    if (how === 'saved' || how === 'share' || how === 'download') S.touched = false;
     log('Beispiel sichern', { wie:how, dateien:entries.length, bytes:blob.size });
     setStatus(how === 'abort' ? 'Nicht gesichert (abgebrochen)' : how === 'blocked' ? 'Bitte nochmals «Sichern» tippen' : how === 'download' ? 'Zip-Datei erstellt' : `✓ Gesichert: ${entries.length} Dateien, ${(blob.size / 1048576).toFixed(1)} MB`);
     noticeMissing('Einige Dateien sind nicht lesbar und fehlen:', missing);
@@ -2639,6 +2678,18 @@ function openWebDialog(){
   $('#pdfdlg').hidden = false; $('#w-pw').focus();
 }
 
+/* Dateien, auf die der Zeitstrahl verweist. Notizen und Bilder gelöschter Einträge bleiben in der Zip, gehören aber nicht ins Internet. */
+async function usedFiles(){
+  const have = new Set((await S.src.list()).filter(p => !skipExport(p))), use = new Set();
+  for (const e of S.data.events){
+    if (have.has(e.bild)) use.add(e.bild);
+    if (!have.has(e.notiz)) continue;
+    use.add(e.notiz);
+    try { for (const p of noteImages(await S.src.text(e.notiz), dirname(e.notiz))) if (have.has(p)) use.add(p); } catch {}
+  }
+  use.delete('zeitstrahl.json'); use.delete(TRAIL);                // der Verlauf wird nicht veröffentlicht
+  return [...use].sort();
+}
 async function exportWeb(selfHtml = SELF, pw = null){
   if (!S.data || WEB) return;
   const adm = $('#admin');
@@ -2652,18 +2703,18 @@ async function exportWeb(selfHtml = SELF, pw = null){
       cfg.enc = { v:1, salt:b64(salt), iter:PW_ITER };
     }
     const html = buildWebHtml(selfHtml, pw ? 'Zeitstrahl (geschützt)' : titel, cfg);
-    await saveChain;
-    const paths = (await S.src.list()).filter(p => !skipExport(p) && p !== TRAIL).sort();      // der Verlauf wird nicht veröffentlicht
+    await settled();
+    const paths = await usedFiles(), missing = [];
     const entries = [{ path:'index.html', blob:new Blob([html], { type:'text/html' }) }, { path:'LIES-MICH.txt', blob:new Blob([webReadme(!!pw)], { type:'text/plain' }) }];
-    const data = [];                                           // alle Dateien unter daten/: { key: Pfad ohne daten/, blob }
-    for (const path of paths) data.push({ key:path, blob: await S.src.file(path) });
+    const data = [{ key:'zeitstrahl.json', blob:new Blob([JSON.stringify(S.data, null, 2)], { type:'application/json' }) }];      // alle Dateien unter daten/: { key: Pfad ohne daten/, blob }
+    for (const path of paths){ try { const f = await S.src.file(path), u8 = await within(bytesOf(f), 15000, path); data.push({ key:path, blob:new Blob([u8], { type:f.type }) }); } catch (e){ missing.push(path); log('Export: nicht lesbar', path + '  ' + errInfo(e)); } }
     const have = new Set(paths), done = new Set();
     for (const e of S.data.events){
       const p = e.bild; if (!p || p === 'keins' || done.has(p) || !have.has(p)) continue;
       done.add(p); setStatus(`Vorschaubilder … ${done.size}`, false, true);
       let b = null;
       try { b = await S.src.file(thumbPath(p)); } catch {}
-      if (!b){ try { b = await makeThumb(await S.src.file(p)); } catch {} }
+      if (!b){ try { b = await within(makeThumb(await S.src.file(p)), 20000, 'Vorschau'); } catch {} }
       if (b) data.push({ key:vorPath(p), blob:b });
     }
     if (key){                                                  // verschlüsseln, Namen durch Nummern ersetzen (in zufälliger Reihenfolge)
@@ -2680,6 +2731,7 @@ async function exportWeb(selfHtml = SELF, pw = null){
     const blob = await buildZip(root, entries, (i, n) => setStatus(`Export … ${i}/${n}`, false, true));
     downloadBlob(blob, `${root}_webseite_${stampNow()}.zip`);
     setStatus(`✓ Export als Webseite${pw ? ' (mit Passwort)' : ''}: ${entries.length} Dateien, ${(blob.size / 1048576).toFixed(1)} MB`);
+    noticeMissing('Export erstellt, aber einige Dateien sind nicht lesbar und fehlen:', missing);
     if (entries.length > 100) alert(`Der Export enthält ${entries.length} Dateien. GitHub nimmt über die Weboberfläche höchstens 100 Dateien pro Vorgang an: bitte in mehreren Etappen hochladen (Anleitung in LIES-MICH.txt).`);
   } catch (err){ fail('Der Export hat nicht geklappt.', err); }
   finally { setTimeout(() => adm.classList.remove('show'), 5000); }
@@ -2791,6 +2843,7 @@ document.addEventListener('click', ev => { if (!ev.target.closest('#menu')) $('#
 /* Zurück zur Startseite: Zeitstrahl wegblenden und Scroll auf 0 (die Startseite liegt im Scrollbereich und war sonst ausserhalb des Bildschirms) */
 function showStart(){
   if (S.dirty && !confirm('Es gibt ungesicherte Änderungen. Trotzdem zur Startseite wechseln?')) return;
+  clearTimeout(zipTimer); clearTimeout(draftTimer); persistDraft().then(renderDrafts);      // der Entwurf hält den letzten Stand sofort fest, nicht erst nach 2 Sekunden
   $('#menu').hidden = true; $('#verwarn').hidden = true; if (S.editing) setEditing(false);
   closeDetail(); closeSearch(false); hideInfobox(); closeBar(); $('#stPop').hidden = true; S.data = null; S.sel = null; S.story = null; applyBg();
   document.body.classList.add('start'); const vp = $('#viewport'); vp.scrollLeft = 0; vp.scrollTop = 0;
@@ -2954,7 +3007,8 @@ $('#verwarn-x').onclick = () => { $('#verwarn').hidden = true; if (S.data) layou
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const MIME = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif', svg:'image/svg+xml', avif:'image/avif', md:'text/markdown', json:'application/json' };
 const mimeOf = n => MIME[(String(n).split('.').pop() || '').toLowerCase()] || '';
-/* Zip lesen (ohne Bibliothek): unkomprimierte Einträge ohne Kopie, komprimierte (z.B. von Windows/macOS) über DecompressionStream */
+/* Eine einzelne beschädigte Datei (z.B. ein Bild) verhindert das Öffnen nicht, sie steht danach in files.weg; nur zeitstrahl.json muss lesbar sein.
+   Zip lesen (ohne Bibliothek): unkomprimierte Einträge ohne Kopie, komprimierte (z.B. von Windows/macOS) über DecompressionStream */
 async function unzipBlob(blob){
   const size = blob.size, tailLen = Math.min(size, 65557);
   const tail = new DataView(await blob.slice(size - tailLen, size).arrayBuffer());
@@ -2971,19 +3025,21 @@ async function unzipBlob(blob){
   const clean = raw.filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(e.name) && !/(^|\/)\._/.test(e.name));
   const j = clean.filter(e => /(^|\/)zeitstrahl\.json$/.test(e.name)).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0];
   if (!j) throw new Error(clean.some(e => /(^|\/)index\.html$/.test(e.name)) ? 'Das ist ein Webseiten-Export (nur zum Ansehen), kein Zeitstrahl zum Weiterarbeiten. Bitte die Zip-Datei öffnen, die mit «Sichern» entstanden ist.' : 'In dieser Zip-Datei fehlt die Datei zeitstrahl.json. Bitte die Zip-Datei öffnen, die mit «Sichern» entstanden ist.');
-  const prefix = j.name.slice(0, j.name.length - 'zeitstrahl.json'.length), files = new Map();
+  const prefix = j.name.slice(0, j.name.length - 'zeitstrahl.json'.length), files = new Map(); files.weg = [];
   for (const e of clean){
     if (!e.name.startsWith(prefix)) continue;
     const rel = e.name.slice(prefix.length); if (!rel || skipExport(rel)) continue;
-    const lh = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
-    if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('Beschädigte Zip-Datei.');
-    const start = e.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true), type = mimeOf(rel);
-    if (e.method === 0) files.set(rel, blob.slice(start, start + e.csize, type));
-    else if (e.method === 8){
-      if (typeof DecompressionStream === 'undefined') throw new Error('Dieser Browser kann komprimierte Zip-Dateien nicht lesen. Bitte eine Zip-Datei verwenden, die mit «Sichern» entstanden ist.');
-      const out = await new Response(blob.slice(start, start + e.csize).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
-      files.set(rel, new Blob([out], { type }));
-    } else throw new Error('Nicht unterstütztes Zip-Format (Methode ' + e.method + ').');
+    try {
+      const lh = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
+      if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('Beschädigte Zip-Datei.');
+      const start = e.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true), type = mimeOf(rel);
+      if (e.method === 0) files.set(rel, blob.slice(start, start + e.csize, type));
+      else if (e.method === 8){
+        if (typeof DecompressionStream === 'undefined') throw new Error('Dieser Browser kann komprimierte Zip-Dateien nicht lesen. Bitte eine Zip-Datei verwenden, die mit «Sichern» entstanden ist.');
+        const out = await within(new Response(blob.slice(start, start + e.csize).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob(), 60000, rel);
+        files.set(rel, new Blob([out], { type }));
+      } else throw new Error('Nicht unterstütztes Zip-Format (Methode ' + e.method + ').');
+    } catch (err){ if (rel === 'zeitstrahl.json' || typeof DecompressionStream === 'undefined') throw err; files.weg.push(rel); log('Zip: Datei beschädigt', rel + '  ' + errInfo(err)); }
   }
   return files;
 }
@@ -2993,6 +3049,7 @@ async function openZipFile(file){
     if (!file.size) throw new Error('Diese Zip-Datei ist leer (0 Bytes). Bitte eine andere, frühere Datei öffnen.');
     const files = await unzipBlob(await inMemory(file, 'application/zip'));      // ganz in den Arbeitsspeicher: das Original wird danach nicht mehr gebraucht
     await loadFrom(new ZipSource(String(file.name || 'Zeitstrahl').replace(/\.zip$/i, ''), files));
+    if (S.src && S.src.files === files) noticeMissing('Geöffnet, aber einige Dateien sind beschädigt und fehlen:', files.weg);
     log('Geöffnet', { dateien:files.size, eintraege:S.data && S.data.events ? S.data.events.length : 0 });
   } catch (err){ fail('Die Datei konnte nicht geöffnet werden.', err); }
 }
@@ -3103,14 +3160,20 @@ function updateFileStatus(){
 /* Zip im Voraus vorbereiten: Das Teilen-Menü des iPad darf nur direkt nach dem Tippen geöffnet werden, ein langes Warten dazwischen blockiert es */
 let zipTimer = 0, draftTimer = 0;
 function scheduleZip(){ clearTimeout(zipTimer); S.zipReady = null; S.zipVer++; zipTimer = setTimeout(() => prepareZip().catch(e => log('Zip vorbereiten', errInfo(e))), 1200); }
+const settled = () => within(saveChain, 8000, 'Speichern').catch(e => log('Speichern', errInfo(e)));      // abwarten, aber nie ewig
+/* nurText: Notausgang ohne Bilder, falls die vollständige Zip nicht gelingt (z.B. zu wenig Speicher) */
+async function makeZip(src, nurText = false){
+  const rev = S.rev, root = slug(S.data.titel || src.name) || 'zeitstrahl', { entries, missing } = await collectFiles(src, nurText), zip = await buildZip(root, entries);
+  let bytes = null; try { bytes = new Uint8Array(await zip.arrayBuffer()); } catch (e){ log('Zip am Stück nicht möglich', errInfo(e)); }
+  const z = { bytes, size:zip.size, root, rev, missing, n:entries.length };
+  Object.defineProperty(z, 'blob', { get: () => bytes ? new Blob([bytes], { type:'application/zip' }) : zip });      // bei jedem Sichern eine frische Datei aus einem Stück
+  await checkZip(z.blob); return z;
+}
 async function prepareZip(){
   const src = S.src; if (!src || !src.fileMode || !S.data) return null;
-  const ver = ++S.zipVer; await saveChain;
-  const rev = S.rev, root = slug(S.data.titel || src.name) || 'zeitstrahl', { entries, missing } = await collectFiles(src);
-  const bytes = new Uint8Array(await (await buildZip(root, entries)).arrayBuffer()), z = { bytes, root, rev, missing, n:entries.length };
-  Object.defineProperty(z, 'blob', { get: () => new Blob([bytes], { type:'application/zip' }) });      // bei jedem Sichern eine frische Datei aus einem Stück
-  await checkZip(z.blob);
-  if (ver === S.zipVer && S.src === src) S.zipReady = z;
+  const ver = ++S.zipVer; await settled(); if (S.src !== src || !S.data) return null;
+  const z = await makeZip(src);
+  if (ver === S.zipVer && S.src === src && z.rev === S.rev) S.zipReady = z;
   return z;                                                        // immer das eigene Ergebnis, auch wenn inzwischen eine neuere Vorbereitung läuft
 }
 /* Dateiname mit Datum und Uhrzeit, z.B. epochen_2026-11-24_14-05.zip: die neueste Datei ist leicht zu finden */
@@ -3119,11 +3182,16 @@ const zipStamp = () => { const t = new Date(); return `${t.getFullYear()}-${pad2
 const useShare = () => isIOS() || matchMedia('(hover:none)').matches;
 /* Ausliefern: iPad über das Teilen-Menü; Chrome/Edge mit «Speichern unter»; sonst als Download.
    'share' und 'saved' = sicher gespeichert, 'abort' = abgebrochen, 'blocked' = nochmals tippen, 'download' = Ergebnis unbekannt */
+let shareBlocked = 0;                                              // zweimal nacheinander blockiert: nicht nochmals bitten, sondern herunterladen
+const canShareFile = f => { try { return !!(navigator.canShare && navigator.canShare({ files:[f] })); } catch { return false; } };
 async function deliverFile(blob, name){
   const f = new File([blob], name, { type:'application/zip' });
-  if (useShare() && navigator.canShare && navigator.canShare({ files:[f] })){
-    try { await navigator.share({ files:[f], title:name }); return 'share'; }
-    catch (e){ if (e && e.name === 'AbortError') return 'abort'; log('Teilen-Menü', errInfo(e)); if (e && e.name === 'NotAllowedError') return 'blocked'; }
+  if (useShare() && canShareFile(f)){
+    try { await navigator.share({ files:[f], title:name }); shareBlocked = 0; return 'share'; }
+    catch (e){
+      if (e && e.name === 'AbortError'){ shareBlocked = 0; return 'abort'; }
+      log('Teilen-Menü', errInfo(e)); if (e && e.name === 'NotAllowedError' && ++shareBlocked < 2) return 'blocked'; shareBlocked = 0;
+    }
   }
   if (window.showSaveFilePicker){
     let h = null;
@@ -3132,23 +3200,21 @@ async function deliverFile(blob, name){
     if (h){
       let w = null;
       try {
-        w = await h.createWritable(); await w.write(blob); await w.close(); w = null;
+        w = await within(h.createWritable(), 20000, 'Der Speicherort'); await within(w.write(blob), 120000, 'Der Speicherort'); await within(w.close(), 120000, 'Der Speicherort'); w = null;
         const got = await h.getFile(); if (got.size !== blob.size) throw new Error(`Datei unvollständig (${got.size} von ${blob.size} Bytes)`);
         await checkZip(got); return 'saved';
       } catch (e){                                                 // nicht geschrieben: leere Datei wegräumen, dann als Download anbieten
         log('Speichern unter fehlgeschlagen', errInfo(e));
-        try { if (w) await w.abort(); } catch {}
+        try { if (w) await within(w.abort(), 3000, 'Der Speicherort'); } catch {}
         try { if ((await h.getFile()).size === 0 && h.remove) await h.remove(); } catch {}
       }
     }
   }
-  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, URL_TTL);
-  return 'download';
+  downloadBlob(blob, name); return 'download';
 }
 function markSaved(z){
   closeBar(); S.unsaved = null; if (z.rev === S.rev) S.dirty = false; else countUnsaved();      // seither geändert: bleibt «Ungesichert»
-  S.savedAt = new Date(); S.savedZip = false; setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.bytes.length });
+  S.savedAt = new Date(); S.savedZip = false; setStatus(''); updateFileStatus(); persistDraft(); log('Gesichert', { dateien:z.n, bytes:z.size });
   noticeMissing('Gesichert, aber einige Dateien sind nicht lesbar und fehlen:', z.missing);
 }
 /* Download (Firefox, Safari): Der Browser meldet nicht, ob die Datei angekommen ist. Deshalb melden, was sicher stimmt («Zip erstellt»), ohne Rückfrage.
@@ -3164,11 +3230,11 @@ function markCreated(z, name){
 const isSafari = () => /safari/i.test(navigator.userAgent || '') && !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent || '');
 function otherWays(z){
   S.dirty = true; updateFileStatus(); persistDraft();
-  const src = S.src, name = `${z.root}_${zipStamp()}.zip`, f = new File([z.bytes], name, { type:'application/zip' }), buttons = [];
-  if (z.bytes.length < 4e7) buttons.push(['Auf anderem Weg herunterladen', () => {
+  const src = S.src, name = `${z.root}_${zipStamp()}.zip`, f = new File([z.blob], name, { type:'application/zip' }), buttons = [];
+  if (z.bytes && z.size < 4e7) buttons.push(['Auf anderem Weg herunterladen', () => {
     const a = el('a'); a.href = 'data:application/zip;base64,' + b64(z.bytes); a.download = name; document.body.append(a); a.click(); setTimeout(() => a.remove(), 60000);
-    log('Sichern (anderer Weg)', { name, bytes:z.bytes.length }); markCreated(z, name); }, { primary:true }]);
-  if (navigator.canShare && navigator.canShare({ files:[f] })) buttons.push(['Teilen …', async () => {
+    log('Sichern (anderer Weg)', { name, bytes:z.size }); markCreated(z, name); }, { primary:true }]);
+  if (canShareFile(f)) buttons.push(['Teilen …', async () => {
     try { await navigator.share({ files:[f], title:name }); log('Sichern (Teilen)', name); if (S.src === src) markSaved(z); } catch (e){ log('Teilen-Menü', errInfo(e)); if (S.src === src) otherWays(z); } }]);
   buttons.push(['Nochmals wie vorher', () => saveFile()]);
   showBar({ text:'Andere Wege zum Sichern', buttons, x:true,
@@ -3191,54 +3257,140 @@ async function saveFile(){
   if (!S.src || !S.src.fileMode || preparing) return;
   const b = $('#btnSave'), src = S.src;
   try {
-    closeBar(); clearTimeout(zipTimer); await saveChain;
-    let z = S.zipReady;
+    closeBar(); clearTimeout(zipTimer); await settled();
+    let z = S.zipReady; if (z && z.rev !== S.rev) z = null;        // inzwischen geändert: neu vorbereiten
     if (!z){ preparing = true; b.disabled = true; b.textContent = 'Wird vorbereitet …'; try { z = await prepareZip(); } finally { preparing = false; b.disabled = false; b.textContent = 'Sichern'; } }
     if (!z) throw new Error('Die Datei konnte nicht vorbereitet werden.');
     const name = `${z.root}_${zipStamp()}.zip`, how = await deliverFile(z.blob, name);
-    log('Sichern', { wie:how, name, dateien:z.n, bytes:z.bytes.length, fehlt:z.missing.length });
+    log('Sichern', { wie:how, name, dateien:z.n, bytes:z.size, fehlt:z.missing.length });
     if (S.src !== src) return;
     if (how === 'blocked'){ setStatus('Datei ist bereit: bitte nochmals «Sichern» tippen', false, true); return; }
-    if (how === 'abort') setStatus('Nicht gesichert (abgebrochen)');
+    if (how === 'abort'){ setStatus('Nicht gesichert (abgebrochen)'); if (S.dirty && ++S.aborts >= 2){ S.aborts = 0; otherWays(z); } }      // zweimal abgebrochen: vielleicht geht dieser Weg nicht
     else if (how === 'download') markCreated(z, name);
     else markSaved(z);
     updateFileStatus();
-  } catch (err){ fail('Sichern hat nicht geklappt.', err, { retry:saveFile, hint:'Das Fenster offen lassen, die Änderungen sind noch da.' }); }
+  } catch (err){
+    let t = null; if (S.src === src && S.data) try { t = await makeZip(src, true); } catch (e){ log('Zip ohne Bilder', errInfo(e)); }      // schon jetzt vorbereiten: Das Teilen-Menü öffnet nur direkt nach dem Tippen
+    fail('Sichern hat nicht geklappt.', err, { retry:saveFile, hint:'Das Fenster offen lassen, die Änderungen sind noch da.', more: t ? [['Ohne Bilder sichern', () => saveTexts(t)]] : [] });
+  }
+}
+/* Notausgang: zeitstrahl.json und Notizen. Gilt nicht als gesichert, solange die Bilder fehlen. */
+async function saveTexts(z){
+  const name = `${z.root}_ohne-bilder_${zipStamp()}.zip`;
+  try {
+    const how = await deliverFile(z.blob, name); log('Sichern ohne Bilder', { wie:how, name, bytes:z.size });
+    if (how === 'abort' || how === 'blocked') return fail('Nicht gesichert.', new Error('Der Vorgang wurde abgebrochen.'), { retry:saveFile, more:[['Ohne Bilder sichern', () => saveTexts(z)]] });
+    showBar({ text:'Ohne Bilder gesichert', sub:`${name} enthält alle Einträge und Notizen. ${z.missing.length} ${z.missing.length === 1 ? 'Bild fehlt' : 'Bilder fehlen'}: Das Fenster offen lassen und nochmals vollständig sichern.`, buttons:[['Vollständig sichern', () => saveFile(), { primary:true }]], x:true });
+  } catch (e){ fail('Sichern hat nicht geklappt.', e, { retry:saveFile }); }
 }
 /* Entwurf im Browser: nur ein Notnagel (Safari kann Browser-Speicher nach längerer Pause löschen) — verlassen soll man sich auf «Sichern» */
 function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 2000); }
-/* Der Inhalt wird als Bytes abgelegt, nicht als Datei-Verweis (Safari verliert solche Verweise); Schlüssel «entwurf2», ältere Entwürfe unter «entwurf» bleiben lesbar */
-async function persistDraft(){
-  const src = S.src; if (!src || !src.fileMode || !S.data) return;
-  if (!S.dirty && !S.savedAt) return;                              // nur geöffnet, nichts geändert: ein vorhandener Entwurf bleibt
-  const key = `${S.rev}|${S.dirty}`; if (key === S.draftKey) return;      // schon abgelegt
-  try {
-    const files = [], weg = [];
-    for (const p of await src.list()){
-      try { const f = src.raw(p); files.push([p, { b: await f.arrayBuffer(), t: f.type || '' }]); }
-      catch (e){ if (p === 'zeitstrahl.json') files.push([p, { b: new TextEncoder().encode(JSON.stringify(S.data, null, 2)).buffer, t:'application/json' }]); else { weg.push(p); log('Entwurf: nicht lesbar', p); } }
-    }
-    if (weg.length){                                                // Unlesbares aus dem bisherigen Entwurf übernehmen statt verlieren
-      const prev = await idbGet('entwurf2'); if (prev && prev.name === src.name && Array.isArray(prev.files)) for (const f of prev.files) if (weg.includes(f[0])) files.push(f);
-    }
-    if (S.src !== src || !S.data) return;
-    if (await idbSet('entwurf2', { name: src.name, titel: S.data.titel, at: Date.now(), dirty: S.dirty, files })){ S.draftKey = key; idbSet('entwurf', null); }
-  } catch (e){ log('Entwurf', errInfo(e)); }
+/* Jeder geöffnete Zeitstrahl hat seinen eigenen Platz (ab 2.8.4): «entwurf3:<id>» mit dem Inhalt und «entwurf3-info:<id>» für die Liste auf der Startseite.
+   Ein anderer Zeitstrahl oder ein zweiter Tab überschreibt ihn nicht. Entwürfe älterer Versionen («entwurf2», «entwurf») bleiben lesbar.
+   Der Inhalt wird als Bytes abgelegt, nicht als Datei-Verweis (Safari verliert solche Verweise). */
+const DKEY = 'entwurf3:', DINFO = 'entwurf3-info:', MAXDRAFTS = 5;
+function newDraft(){ return { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at:0, key:'', old:null, warn:false }; }      // key: zuletzt abgelegter Stand, old: Schlüssel eines alten Entwurfs
+let draftChain = Promise.resolve();
+/* Hält den jetzigen Stand sofort fest (auch wenn der Zeitstrahl gleich danach geschlossen wird) und legt ihn dann ab */
+function persistDraft(){
+  const src = S.src, D = S.draft; if (!src || !src.fileMode || !S.data) return draftChain;
+  if (!S.dirty && !S.savedAt) return draftChain;                   // nur geöffnet, nichts geändert
+  const key = `${S.rev}|${S.dirty}`; if (key === D.key) return draftChain;      // schon abgelegt
+  D.key = key;
+  const info = { name:src.name, titel:S.data.titel, dirty:S.dirty, n:S.data.events.length }, files = [...src.files].filter(([p]) => p !== 'zeitstrahl.json' && !skipExport(p));
+  files.unshift(['zeitstrahl.json', new MemFile(new TextEncoder().encode(JSON.stringify(S.data, null, 2)), 'application/json')]);
+  return draftChain = draftChain.then(() => storeDraft(src, D, info, files)).catch(e => { if (D.key === key) D.key = ''; log('Entwurf', errInfo(e)); draftWarning(src, D, false); });
 }
-async function resumeDraft(dr){
+async function storeDraft(src, D, info, files){
+  const all = [], weg = [], prev = async () => { const d = await idbGet(DKEY + D.id) || (D.old && await idbGet(D.old)); return new Map(d && Array.isArray(d.files) ? d.files : []); };
+  for (const [p, f] of files){
+    try { const u = await within(bytesOf(f), 15000, p); all.push([p, { b: u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer, t: f.type || '' }]); }
+    catch { weg.push(p); log('Entwurf: nicht lesbar', p); }
+  }
+  if (weg.length){ const old = await prev(); for (const p of weg.splice(0)) old.has(p) ? all.push([p, old.get(p)]) : weg.push(p); }      // Unlesbares aus dem bisherigen Entwurf übernehmen statt verlieren
+  const m = await idbGet(DINFO + D.id); if (m && m.at !== D.at){ log('Entwurf: in einem anderen Tab geändert'); D.id = newDraft().id; D.at = 0; }      // derselbe Entwurf in zwei Tabs: beide behalten
+  const first = !D.at, put = async list => {
+    const at = Math.max(Date.now(), D.at + 1), have = new Set(list.map(f => f[0])), rec = { ...info, id:D.id, at };
+    await idbPut([[DKEY + D.id, { ...rec, files:list, fehlt:[...weg, ...all.map(f => f[0]).filter(p => !have.has(p))] }], [DINFO + D.id, rec], ...(D.old ? [[D.old, undefined]] : [])]);
+    D.at = at; D.old = null;
+  };
+  try { await put(all); if (first) await pruneDrafts(D.id); }
+  catch (e){                                                       // meist zu wenig Platz: zuerst gesicherte Entwürfe löschen, dann neue Bilder weglassen, zuletzt nur Texte
+    log('Entwurf: kein Platz', errInfo(e)); await pruneDrafts(D.id, true);
+    try { await put(all); }
+    catch {
+      const text = all.filter(f => !/^bilder\//.test(f[0])), old = await prev();
+      try { await put([...text, ...all.filter(f => /^bilder\//.test(f[0]) && old.has(f[0]))]); } catch { await put(text); }
+      draftWarning(src, D, true);
+    }
+  }
+}
+function draftWarning(src, D, teil){
+  if (D.warn || S.src !== src || !S.data || !S.dirty || !$('#bar').hidden) return; D.warn = true;
+  showBar({ text: teil ? 'Der Entwurf im Browser ist unvollständig.' : 'Der Entwurf im Browser ist nicht möglich.', sub: (teil ? 'Für alle Bilder reicht der Platz nicht.' : 'Der Browser erlaubt es nicht, oder der Platz reicht nicht.') + ' Sichern als Zip-Datei funktioniert weiterhin.', buttons:[['Jetzt sichern', () => saveFile(), { primary:true }]], x:true });
+}
+/* Alle Entwürfe, neuste zuerst (ohne Inhalt) */
+async function listDrafts(){
+  const out = [];
+  for (const k of await idbKeys()) if (String(k).startsWith(DINFO)){ const m = await idbGet(k); if (m) out.push({ ...m, key:DKEY + m.id, info:k }); }
+  for (const k of ['entwurf2', 'entwurf']){ const d = await idbGet(k); if (d && Array.isArray(d.files) && d.files.length) out.push({ name:d.name, titel:d.titel, at:d.at, dirty:d.dirty, n:1, key:k }); }
+  return out.sort((a, b) => b.at - a.at);
+}
+const dropDraft = d => idbPut([[d.key, undefined], ...(d.info ? [[d.info, undefined]] : [])]).catch(e => log('Entwurf löschen', errInfo(e)));
+/* Aufräumen: die neusten ungesicherten Entwürfe behalten und den neusten gesicherten; gesicherte gibt es auch als Zip */
+async function pruneDrafts(id, alleGesicherten = false){
+  const list = (await listDrafts()).filter(d => d.id !== id), offen = list.filter(d => d.dirty), da = list.filter(d => !d.dirty);
+  offen.sort((a, b) => !!b.n - !!a.n || b.at - a.at);              // leere zuletzt
+  for (const d of [...offen.slice(MAXDRAFTS), ...da.slice(alleGesicherten ? 0 : 1)]){ log('Alter Entwurf gelöscht', { ungesichert:!!d.dirty }); await dropDraft(d); }
+}
+async function renderDrafts(){
+  const list = await listDrafts(), box = $('#drafts'); box.textContent = '';
+  for (const d of list){
+    const row = el('div'), b = el('button', 'btn'), x = el('button', 'mini'); b.type = x.type = 'button';
+    b.textContent = `Entwurf fortsetzen: «${d.titel || d.name}», ${ago(d.at)}${d.dirty ? ' (ungesichert)' : ''}`; x.textContent = '✕'; x.title = 'Entwurf verwerfen';
+    b.onclick = () => openDraft(d.key);
+    x.onclick = async () => { if (confirm(`Entwurf «${d.titel || d.name}» verwerfen?`)){ await dropDraft(d); await renderDrafts(); } };
+    row.append(b, x); box.append(row);
+  }
+}
+async function openDraft(key){                                     // immer frisch lesen: Der Stand kann neuer sein als die Liste
+  const dr = await idbGet(key); if (!dr || !Array.isArray(dr.files)){ renderDrafts(); return fail('Der Entwurf ist nicht mehr vorhanden.', new Error('Er wurde in einem anderen Tab verworfen oder ersetzt.')); }
+  return resumeDraft(dr, key);
+}
+async function resumeDraft(dr, key = null){
   log('Entwurf fortsetzen', { dateien:dr.files.length });
-  const files = new Map(), weg = [];
-  for (const [p, v] of dr.files){ try { files.set(p, v && v.b ? new Blob([v.b], { type:v.t || mimeOf(p) }) : await inMemory(v, mimeOf(p))); } catch (e){ weg.push(p); log('Entwurf: nicht lesbar', p + '  ' + errInfo(e)); } }
+  const files = new Map(), weg = [...(dr.fehlt || [])];
+  for (const [p, v] of dr.files){ try { files.set(p, v && v.b ? new MemFile(new Uint8Array(v.b), v.t || mimeOf(p)) : await within(inMemory(v, mimeOf(p)), 15000, p)); } catch (e){ weg.push(p); log('Entwurf: nicht lesbar', p + '  ' + errInfo(e)); } }
   if (!files.has('zeitstrahl.json')) return fail('Der Entwurf ist nicht mehr lesbar.', new Error('Bitte die zuletzt gesicherte Zip-Datei öffnen.'));
   await loadFrom(new ZipSource(dr.name, files)); if (!S.src || S.src.files !== files) return;
-  S.dirty = !!dr.dirty; S.draftKey = `${S.rev}|${S.dirty}`; updateFileStatus(); if (S.dirty) scheduleZip();
+  S.dirty = !!dr.dirty; if (dr.id) Object.assign(S.draft, { id:dr.id, at:dr.at }); else S.draft.old = key;
+  S.draft.key = `${S.rev}|${S.dirty}`; updateFileStatus(); if (S.dirty) scheduleZip();
   if (S.dirty) showBar({ text:'Dieser Entwurf ist noch nicht gesichert.', sub:'Er liegt nur in diesem Browser.', buttons:[['Jetzt sichern', () => saveFile(), { primary:true }]], x:true });
   noticeMissing('Entwurf geöffnet, aber einige Dateien sind nicht lesbar:', weg);
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistDraft(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistDraft(); else if (!S.data && !WEB) renderDrafts(); });
 addEventListener('pagehide', persistDraft);
-addEventListener('beforeunload', ev => { if (S.src && S.src.fileMode && S.dirty){ ev.preventDefault(); ev.returnValue = ''; } });
+/* Fenster verlassen (Tab schliessen, neu laden, andere Adresse, Zurück): immer bestätigen, solange ein Zeitstrahl offen ist; bei Beispielen nur, wenn etwas geändert wurde.
+   Den Text der Rückfrage bestimmt der Browser. Wer bleibt, bekommt danach «Jetzt sichern» angeboten. Das iPad fragt nicht nach, dort hält der Entwurf den Stand fest. */
+const mustAsk = () => !!(S.data && S.src && !S.src.web && (S.src.fileMode || S.touched || (ED.open && ED.dirty)));
+addEventListener('beforeunload', ev => {
+  if (!mustAsk()) return;
+  ev.preventDefault(); ev.returnValue = ''; persistDraft();
+  setTimeout(() => {                                               // läuft nur, wenn man geblieben ist
+    if (!S.data || ED.open || !(S.src.fileMode ? S.dirty : S.touched)) return;
+    showBar({ text:'Noch nicht gesichert', sub:'Die Änderungen liegen erst in diesem Browser.', buttons:[['Jetzt sichern', () => saveFile(), { primary:true }]], x:true });
+  }, 400);
+});
+/* Dateien oder Links, die neben dem Bildfeld landen: Der Browser würde sie sonst anstelle der App öffnen */
+const dragsFile = ev => { const t = [...((ev.dataTransfer && ev.dataTransfer.types) || [])], f = ev.target; return t.includes('Files') || (t.includes('text/uri-list') && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName))); };
+addEventListener('dragover', ev => { if (dragsFile(ev)) ev.preventDefault(); });
+addEventListener('drop', ev => {
+  if (!dragsFile(ev)) return; ev.preventDefault();
+  if (WEB || !S.data) return;
+  if (ED.open && !ED.saving){ addImages(filesFromDT(ev.dataTransfer).then(l => l.slice(0, 1)), ED.asBild); return; }      // neben dem Feld losgelassen: trotzdem als Bild übernehmen
+  if ([...ev.dataTransfer.types].includes('Files') && $('#bar').hidden) showBar({ text:'Das Bild wurde nicht eingefügt.', sub:V('Zuerst ein Ereignis zum Bearbeiten öffnen, dann das Bild hineinziehen.'), x:true });
+});
 
 /* ========== Start / Ordner öffnen ========== */
 /* Ordner öffnen (Zeitstrahlen aus Versionen vor 2.6): wird eingelesen, weitergearbeitet und gesichert wird wie mit einer Zip-Datei */
@@ -3275,14 +3427,8 @@ $('#btnNew').onclick = startNew;
   $('#woFolder').hidden = ios && !canFolder;                  // das iPad kennt keinen Ordnerzugriff
   $('#wdFolder').innerHTML = 'Zeitstrahl aus einem Ordner öffnen. Weitergearbeitet und gesichert wird danach als <b>Zip-Datei</b>.';
   if (ios) $('#warn').textContent = 'Sichern auf dem iPad über das Teilen-Menü (Dateien, OneDrive, Teams).';
-  const h = await idbGet('last');
   document.querySelectorAll('.exfaces').forEach(f => { (f.dataset.k || '').split(',').filter(Boolean).forEach(k => { const u = DEMO_IMG['bilder/' + k + '.webp']; if (!u) return; const im = el('img'); im.alt = ''; im.src = u; if (k === 'veitsdom' || k === 'crash') im.className = 'sq'; f.append(im); }); });
-  const dOld = await idbGet('entwurf'), dNew = await idbGet('entwurf2'), dr = dNew && (!dOld || dNew.at >= dOld.at) ? dNew : dOld;
-  if (dr && Array.isArray(dr.files) && dr.files.length){
-    const b = $('#btnDraft'); b.querySelector('span').textContent = `«${dr.titel || dr.name}», ${ago(dr.at)}${dr.dirty ? ' (ungesichert)' : ''}`; b.hidden = false; $('#btnDraftX').hidden = false;
-    b.onclick = () => resumeDraft(dr);
-    $('#btnDraftX').onclick = async () => { if (confirm('Entwurf verwerfen?')){ await idbSet('entwurf', null); await idbSet('entwurf2', null); b.hidden = true; $('#btnDraftX').hidden = true; } };
-  }
+  await renderDrafts();
   caption(null);
 })();
 

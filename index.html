@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Zeitstrahl · Version 2.8.5 (2026-12-15) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
+<!-- Zeitstrahl · Version 2.8.6 (2026-12-22) · Autor: eho · entwickelt mit Unterstützung von Claude (Anthropic) -->
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="author" content="eho">
-<meta name="version" content="2.8.5">
+<meta name="version" content="2.8.6">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitstrahl</title>
 <style>
@@ -395,6 +395,7 @@ body.start #legend,body.start #caption{display:none}
 .trail ul{list-style:none;margin:.5rem 0 .2rem;padding:0;font-size:.85rem;max-height:18rem;overflow:auto}
 .trail li{display:grid;grid-template-columns:4.6rem 1fr auto;gap:.7rem;padding:.15rem 0;border-top:1px solid var(--line)}
 .trail li span{color:var(--mute);font-variant-numeric:tabular-nums}
+.trail li small,.trail .howm{display:block;color:var(--mute);font-size:.8rem;margin-top:.1rem}
 .catactions{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem}
 .linkbtn{border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-size:.85rem;padding:.2rem}
 .catdot{width:.9rem;height:.9rem;border-radius:50%;flex:none}
@@ -526,7 +527,7 @@ body.web #admin{opacity:1}
 /* Kopie der eigenen Seite, noch bevor das Skript etwas verändert (für «Exportieren für GitHub Pages») */
 const SELF = '<!doctype html>\n' + document.documentElement.outerHTML;
 /* Version dieser App-Datei. Bei jeder Änderung hochzählen und in README («Versionen und Kompatibilität») eintragen. */
-const VERSION = '2.8.5', VERSION_DATE = '2026-12-15', AUTHOR = 'eho';
+const VERSION = '2.8.6', VERSION_DATE = '2026-12-22', AUTHOR = 'eho';
 /* Nur-Ansicht-Modus: im Export für GitHub Pages steht hier die Konfiguration, sonst null */
 const WEB = /*WEB_START*/null/*WEB_END*/;
 /* ========== Hilfen ========== */
@@ -1200,13 +1201,13 @@ const TRAIL = 'verlauf.dat', TRAIL_SINCE = '2.8.1';
 const TRAIL_TXT = { n:'neu', g:'geändert', d:'gelöscht', x:'ausserhalb der App entstanden', y:'ausserhalb der App geändert', z:'ausserhalb der App gelöscht', a:`bereits vor Version ${TRAIL_SINCE} vorhanden`, v:'aus dem Beispiel', k:'Verlauf beschädigt oder von Hand geändert' };
 const trailSum = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
 const nowSec = () => Math.floor(Date.now() / 1000);
-const newTrail = () => ({ seit:nowSec(), ev:[], fp:Object.create(null), touched:new Set() });      // ev: [Sekunde, Art, id]; fp: id → Prüfsumme des Eintrags
+const newTrail = () => ({ seit:nowSec(), ev:[], fp:Object.create(null), touched:new Set(), how:new Map(), masks:new Map() });      // ev: [Sekunde, Art, id, Herkunft?]; fp: id → Prüfsumme des Eintrags
 function packTrail(T){ const t = b64(new TextEncoder().encode(JSON.stringify({ v:1, seit:T.seit, ev:T.ev, fp:T.fp }))); return t + '.' + trailSum('zeitstrahl' + t); }
 function unpackTrail(text){                                        // unlesbar oder Prüfsumme falsch: bad
   const [t, sum] = String(text).trim().split('.');
   try {
     const o = JSON.parse(new TextDecoder().decode(unb64(t))); if (!Array.isArray(o.ev) || !o.fp) throw 0;
-    return { seit:+o.seit || nowSec(), ev:o.ev.filter(x => Array.isArray(x) && x[0] > 0 && TRAIL_TXT[x[1]]), fp:Object.assign(Object.create(null), o.fp), touched:new Set(), bad:trailSum('zeitstrahl' + t) !== sum };
+    return { seit:+o.seit || nowSec(), ev:o.ev.filter(x => Array.isArray(x) && x[0] > 0 && TRAIL_TXT[x[1]]), fp:Object.assign(Object.create(null), o.fp), touched:new Set(), how:new Map(), masks:new Map(), bad:trailSum('zeitstrahl' + t) !== sum };
   } catch { return { ...newTrail(), bad:true }; }
 }
 async function readTrail(src){ try { return unpackTrail(await src.text(TRAIL)); } catch { return null; } }      // null = Datei fehlt
@@ -1218,16 +1219,17 @@ function trailDiff(neu, mod, weg){
     const now = nowSec(), seen = new Set();
     for (const e of S.data.events){
       const id = String(e.id); if (seen.has(id)) continue; seen.add(id);
-      const h = trailSum(JSON.stringify(e)), old = T.fp[id];
-      if (old === undefined) T.ev.push([now, neu, id]);
+      const h = trailSum(JSON.stringify(e)), old = T.fp[id], how = T.how.get(id), zus = how ? [hkFresh(how)] : [];
+      if (old === undefined) T.ev.push([now, neu, id, ...zus]);
       else if (old !== h || T.touched.has(id)){
         const last = T.ev.findLast ? T.ev.findLast(x => x[2] === id) : [...T.ev].reverse().find(x => x[2] === id);
-        if (!(mod === 'g' && last && (last[1] === 'g' || last[1] === 'n') && now - last[0] < 300)) T.ev.push([now, mod, id]);      // mehrmals nacheinander bearbeitet: einmal notieren
+        if (!(mod === 'g' && last && (last[1] === 'g' || last[1] === 'n') && now - last[0] < 300)) T.ev.push([now, mod, id, ...zus]);      // mehrmals nacheinander bearbeitet: einmal notieren
+        else if (how) last[3] = hkMerge(last[3], how);
       }
       T.fp[id] = h;
     }
     for (const id of Object.keys(T.fp)) if (!seen.has(id)){ T.ev.push([now, weg, id]); delete T.fp[id]; }
-    T.touched.clear();
+    T.touched.clear(); T.how.clear();
   } catch (e){ log('Verlauf', errInfo(e)); }
 }
 function startTrail(tr){
@@ -1239,6 +1241,63 @@ function startTrail(tr){
     trailDiff(tr ? 'x' : S.src.demo ? 'v' : alt ? 'a' : 'x', 'y', 'z');
     writeTrail();
   } catch (e){ log('Verlauf', errInfo(e)); }
+}
+/* Herkunft des Textes (ab 2.8.6): wie viele Zeichen von Kurzbeschreibung und Notiz eingefügt statt getippt wurden und wie lange das Formular offen war.
+   Pro Zeichen eine Marke: 0 getippt, 1 eingefügt, p früher in diesem Fenster eingefügt, . schon vorhanden. Gespeichert werden nur die Anzahlen, nie der Text.
+   Innerhalb des Formulars verschobener eigener Text gilt nicht als eingefügt. Ein Fehler hier darf das Bearbeiten nie stören. */
+const HK = { b:['#f-besch', 'Kurzbeschreibung'], n:['#f-notiz', 'Notiz'] };
+let hkClip = null;
+const hkTry = f => { try { return f(); } catch (e){ log('Verlauf', errInfo(e)); } };
+const hkField = el => { const k = ED.hk && el && Object.keys(HK).find(k => $(HK[k][0]) === el); return k ? ED.hk.f[k] : null; };
+function hkStart(id){ ED.hk = null; hkTry(() => {
+  const f = {};
+  for (const k in HK){
+    const v = $(HK[k][0]).value || '', t = v.trim(), a = v.length - v.trimStart().length, alt = S.trail && id && S.trail.masks.get(id + '/' + k);
+    f[k] = { v0:t, v, m: alt && alt.v === t ? '.'.repeat(a) + alt.m.replace(/1/g, 'p').replace(/0/g, '.') + '.'.repeat(v.length - a - t.length) : '.'.repeat(v.length), seen:new Map() };
+  }
+  ED.hk = { t0:nowSec(), f, paste:null };
+}); }
+/* Neuer Feldinhalt v: Die Marken der unveränderten Teile vorn und hinten bleiben, der neue Teil dazwischen bekommt die Marke c */
+function hkSync(f, v, c){
+  const o = f.v, n = Math.min(o.length, v.length); let i = 0, j = 0;
+  while (i < n && o[i] === v[i]) i++;
+  while (j < n - i && o[o.length - 1 - j] === v[v.length - 1 - j]) j++;
+  f.m = f.m.slice(0, i) + c.repeat(v.length - i - j) + f.m.slice(o.length - j); f.v = v;
+}
+function hkInput(ev){ hkTry(() => {
+  const f = hkField(ev.target); if (!f) return;
+  const v = ev.target.value, typ = ev.inputType || '', p = ED.hk.paste && ED.hk.paste.f === f ? ED.hk.paste : null; ED.hk.paste = null;
+  f.seen.set(f.v, f.m); if (f.seen.size > 100) f.seen.delete(f.seen.keys().next().value);
+  if (/^history/.test(typ) && f.seen.has(v)){ f.m = f.seen.get(v); f.v = v; return; }        // rückgängig: Marken von damals
+  if (typ && !/^insertFrom(Paste|Drop)/.test(typ)) return hkSync(f, v, '0');
+  const len = p ? v.length - (f.v.length - (p.b - p.a)) : -1;                                 // ohne Angabe der Art: von einem Programm eingesetzt
+  if (len < 0 || v.slice(0, p.a) !== f.v.slice(0, p.a) || v.slice(p.a + len) !== f.v.slice(p.b)) return hkSync(f, v, '1');
+  f.m = f.m.slice(0, p.a) + (hkClip && hkClip.t === v.slice(p.a, p.a + len) ? hkClip.m : '1'.repeat(len)) + f.m.slice(p.b); f.v = v;
+}); }
+function hkPaste(ev){ hkTry(() => { const f = hkField(ev.target); if (f) ED.hk.paste = { f, a:ev.target.selectionStart, b:ev.target.selectionEnd }; }); }
+function hkCopy(ev){ hkTry(() => { const f = hkField(ev.target), a = ev.target.selectionStart, b = ev.target.selectionEnd; if (f && b > a && f.v === ev.target.value) hkClip = { t:f.v.slice(a, b), m:f.m.slice(a, b).replace(/p/g, '1') }; }); }
+/* Beim Speichern: Ergebnis für den Verlauf bereitlegen. Pro Feld [jetzt eingefügt, Zeichen insgesamt, eingefügt samt früheren] */
+function hkEnd(id){ hkTry(() => {
+  const T = S.trail; if (!T || !ED.hk) return;
+  const out = { s:Math.max(0, nowSec() - ED.hk.t0) }, num = (m, re) => (m.match(re) || []).length;
+  for (const k in HK){
+    const f = ED.hk.f[k], v = $(HK[k][0]).value || ''; if (v !== f.v) hkSync(f, v, '1');
+    const t = v.trim(), a = v.length - v.trimStart().length, m = f.m.slice(a, a + t.length);
+    T.masks.set(id + '/' + k, { v:t, m });
+    if (t && t !== f.v0) out[k] = [num(m, /1/g), t.length, num(m, /[1p]/g)];
+  }
+  T.how.set(id, out);
+}); }
+const hkFresh = h => { const o = { s:h.s }; for (const k in HK) if (h[k]) o[k] = [h[k][0], h[k][1]]; return o; };
+const hkMerge = (a, h) => { const o = { ...a, s:((a && +a.s) || 0) + h.s }; for (const k in HK) if (h[k]) o[k] = [h[k][2], h[k][1]]; return o; };
+const hkPair = x => Array.isArray(x) && x[1] > 0 && x[0] >= 0 ? [Math.min(Math.round(+x[0]), Math.round(+x[1])), Math.round(+x[1])] : null;
+const hkMuch = h => !!h && Object.keys(HK).some(k => { const x = hkPair(h[k]); return x && x[0] >= 40 && x[0] >= x[1] / 2; });
+function hkText(h){
+  if (!h || typeof h !== 'object') return '';
+  const out = [], z = (n, a, b) => `${n} ${n === 1 ? a : b}`, s = Math.round(+h.s);
+  for (const k in HK){ const x = hkPair(h[k]); if (x) out.push(`${HK[k][1]}: ${x[0] ? `${x[0]} von ${x[1]} Zeichen eingefügt` : `${x[1]} Zeichen, nichts eingefügt`}`); }
+  if (s >= 0) out.push(`Formular ${s < 90 ? z(s, 'Sekunde', 'Sekunden') : s < 5400 ? z(Math.round(s / 60), 'Minute', 'Minuten') : z(Math.round(s / 3600), 'Stunde', 'Stunden')} offen`);
+  return out.join(' · ');
 }
 /* Nach Sitzungen gruppiert (Pause über 45 Minuten = neue Sitzung), neuste zuerst */
 function trailSessions(T){
@@ -1262,11 +1321,12 @@ function openTrailDialog(){
     if (s.z.y) warn.push(`${s.z.y} ${s.z.y === 1 ? 'Eintrag' : 'Einträge'} ausserhalb der App geändert (beim Öffnen festgestellt)`);
     if (s.z.k) warn.push(TRAIL_TXT.k);
     const sum = ['n', 'g', 'd', 'z', 'a', 'v'].filter(k => s.z[k]).map(k => `${s.z[k]} ${TRAIL_TXT[k]}`).join(', ');
-    return `<details${warn.length ? ' class="hot"' : ''}><summary><b>${tag(a)}, ${hm(a)}${hm(a) === hm(b) && tag(a) === tag(b) ? '' : '–' + (tag(a) === tag(b) ? '' : tag(b) + ', ') + hm(b)}</b>${sum}${warn.map(w => `<span class="hotm">${esc(w)}</span>`).join('')}</summary><ul>`
-      + s.ev.map(([t, k, id]) => { const d = new Date(t * 1000); return `<li><span>${hm(d)}:${pad2(d.getSeconds())}</span><div>${esc(titel.get(id) ?? id)}</div><span>${TRAIL_TXT[k]}</span></li>`; }).join('') + '</ul></details>';
+    const viel = s.ev.filter(x => hkMuch(x[3])).length;
+    return `<details${warn.length ? ' class="hot"' : ''}><summary><b>${tag(a)}, ${hm(a)}${hm(a) === hm(b) && tag(a) === tag(b) ? '' : '–' + (tag(a) === tag(b) ? '' : tag(b) + ', ') + hm(b)}</b>${sum}${warn.map(w => `<span class="hotm">${esc(w)}</span>`).join('')}${viel ? `<span class="howm">${viel}-mal Text überwiegend eingefügt</span>` : ''}</summary><ul>`
+      + s.ev.map(([t, k, id, how]) => { const d = new Date(t * 1000), h = hkText(how); return `<li><span>${hm(d)}:${pad2(d.getSeconds())}</span><div>${esc(titel.get(id) ?? id)}${h ? `<small>${esc(h)}</small>` : ''}</div><span>${TRAIL_TXT[k]}</span></li>`; }).join('') + '</ul></details>';
   }).join('');
   sh.innerHTML = `<button class="sheet-x" id="v-x" aria-label="Schliessen">✕</button><h2>Verlauf</h2>
-    <div class="hintline">Zeigt, wann Einträge erstellt, geändert oder gelöscht wurden. Der Verlauf wird in der Zip-Datei mitgespeichert.</div>
+    <div class="hintline">Zeigt, wann Einträge erstellt, geändert oder gelöscht wurden und wie viel Text eingefügt statt getippt wurde. «Eingefügt» sagt nichts darüber, woher der Text stammt: Auch eigene Notizen zählen dazu. Der Verlauf wird in der Zip-Datei mitgespeichert.</div>
     <div class="trail">${html || '<div class="hintline">Noch nichts aufgezeichnet.</div>'}</div>
     <div class="actions"><span class="sp"></span><button class="btn" id="v-close">Schliessen</button></div>`;
   $('#v-x').onclick = $('#v-close').onclick = () => $('#pdfdlg').hidden = true;
@@ -1910,8 +1970,8 @@ async function openEditor(ev, pre = {}){
   }
   $('#f-kat').value = cats.some(c => c.id === raw.kategorie) ? raw.kategorie : '';
   $('#f-besch').value = raw.beschreibung || ''; $('#f-quelle').value = raw.quelle || '';
-  const dirty = () => ED.dirty = true;
-  sh.oninput = dirty;
+  sh.oninput = ev2 => { ED.dirty = true; if (ev2) hkInput(ev2); };
+  sh.oncopy = sh.oncut = hkCopy;
   const dateHint = (inp, out, bcBox) => {
     const v = $(inp).value.trim(), h = $(out);
     if (!v){ h.textContent = ''; h.className = 'hintline'; return; }
@@ -1932,7 +1992,7 @@ async function openEditor(ev, pre = {}){
   hints(); showEdImage();
   const drop = $('#f-drop');
   drop.onclick = () => $('#f-file').click();
-  const asBild = ED.asBild = p => { ED.raw.bild = p; showEdImage(); }, inNotiz = p => insertAtCursor($('#f-notiz'), `\n![](../${p})\n`);
+  const asBild = ED.asBild = p => { ED.raw.bild = p; showEdImage(); }, inNotiz = p => { const n = $('#f-notiz'), f = hkField(n); insertAtCursor(n, `\n![](../${p})\n`); if (f) hkSync(f, n.value, '.'); };
   $('#f-file').onchange = async ev2 => { const t = ev2.target, f = t.files[0]; if (f) await addImages([f], asBild); t.value = ''; };
   initCropUi();
   $('#f-imgstd').onclick = () => { ED.raw.bild = ''; ED.dirty = true; showEdImage(); };
@@ -1945,7 +2005,7 @@ async function openEditor(ev, pre = {}){
   ta.ondrop = ev2 => { ev2.preventDefault(); ev2.stopPropagation(); return addImages(filesFromDT(ev2.dataTransfer), inNotiz); };
   sh.onpaste = ev2 => {
     const fs = [...(ev2.clipboardData ? ev2.clipboardData.files : [])].filter(f => f.type.startsWith('image/'));
-    if (!fs.length) return; ev2.preventDefault();
+    if (!fs.length) return hkPaste(ev2); ev2.preventDefault();
     return addImages(fs, ev2.target === ta ? inNotiz : asBild);
   };
   $('#t-write').onclick = () => { $('#f-notiz').hidden = false; $('#f-prev').hidden = true; $('#t-write').classList.add('on'); $('#t-prev').classList.remove('on'); };
@@ -1955,6 +2015,7 @@ async function openEditor(ev, pre = {}){
   $('#f-save').onclick = saveEditor;
   const del = $('#f-del'); if (del) del.onclick = deleteEvent;
   ta.value = noteOrig; if (noteErr) ta.placeholder = `Die Notiz «${raw.notiz}» ist nicht lesbar. Sie bleibt verknüpft, solange hier nichts geschrieben wird.`;
+  hkStart(isNew ? '' : raw.id);
   $('#editor').hidden = false; sh.scrollTop = 0;
   $('#f-titel').focus();
 }
@@ -2006,7 +2067,7 @@ async function saveEditor(){
     /* Was gerade gespeichert wurde, soll sichtbar sein */
     if (raw.kategorie && (!old || old.kategorie !== raw.kategorie)) S.hidden.delete(raw.kategorie);
     if (S.st && (!old || String(old.station) !== st1)) S.stHidden.delete(st1);
-    S.sel = null; closeEditor();
+    hkEnd(raw.id); S.sel = null; closeEditor();
     await commit(() => { refresh(); const ne = S.events.find(x => x.id === raw.id); if (ne) select(ne); });
     if (offen) showBar({ text:'Gespeichert, aber ohne das zuletzt eingefügte Bild.', sub:'Das Bild liess sich nicht rechtzeitig vorbereiten. Bitte nochmals einfügen, am besten kleiner.', err:true, x:true });
   } catch (e2){ log('FEHLER: Eintrag speichern', errInfo(e2)); err('Fehler: ' + e2.message); $('#f-save').disabled = false; }
@@ -3422,6 +3483,7 @@ $('#btnNew').onclick = startNew;
 (async () => {
   log('Start', `Version ${VERSION}, ${navigator.userAgent || ''}`);
   if (WEB){ await startWeb(WEB); return; }
+  await null;                                                 // erst weiter, wenn das ganze Skript gelesen ist: DEMO_IMG steht ganz unten
   const canFolder = !!window.showDirectoryPicker, ios = isIOS();
   setMode(false);
   $('#woFolder').hidden = ios && !canFolder;                  // das iPad kennt keinen Ordnerzugriff
